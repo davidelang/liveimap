@@ -11,6 +11,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import android.os.Build
 import android.util.Log
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -1176,12 +1177,18 @@ internal fun notifyAccountRecordUnreadable(context: Context, accountName: String
 private fun postAccountNotice(context: Context, accountName: String, text: String) {
     try {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        if (manager.getNotificationChannel("liveimap-account") == null) {
-            manager.createNotificationChannel(
-                NotificationChannel("liveimap-account", "Account", NotificationManager.IMPORTANCE_DEFAULT),
-            )
+        val builder = if (accountNoticeUsesChannel(Build.VERSION.SDK_INT)) {
+            if (manager.getNotificationChannel("liveimap-account") == null) {
+                manager.createNotificationChannel(
+                    NotificationChannel("liveimap-account", "Account", NotificationManager.IMPORTANCE_DEFAULT),
+                )
+            }
+            Notification.Builder(context, "liveimap-account")
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(context)
         }
-        val notification = Notification.Builder(context, "liveimap-account")
+        val notification = builder
             .setSmallIcon(android.R.drawable.stat_notify_error)
             .setContentTitle(accountName)
             .setContentText(text)

@@ -118,7 +118,7 @@ android {
     compileSdk = 36
     defaultConfig {
         applicationId = "com.davidlang.liveimap"
-        minSdk = 26
+        minSdk = 23
         targetSdk = 36
         // Must increase on every Play upload: raise app/versionCode.txt before each ./build_app --play.
         // A missing or non-numeric file fails the build.

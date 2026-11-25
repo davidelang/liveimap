@@ -3,7 +3,6 @@ package org.dlang.liveimap
 import android.accounts.AccountManager
 import android.app.Application
 import android.content.Context
-import android.os.Build
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.dlang.liveimap.accounts.AccountEvents
@@ -20,13 +19,11 @@ class LiveImapApplication : Application() {
         val processName = runCatching { java.io.File("/proc/self/cmdline").readText().substringBefore('\u0000') }
             .getOrElse { error -> "unknown (${error.javaClass.simpleName})" }
         org.dlang.liveimap.engine.DebugLog.install(filesDir, processName)
-        if (Build.VERSION.SDK_INT >= 26) {
-            AccountManager.get(this).addOnAccountsUpdatedListener(
-                { accounts -> AccountEvents.onUpdated(this, accounts) },
-                null,
-                true,
-            )
-        }
+        AccountManager.get(this).addOnAccountsUpdatedListener(
+            { accounts -> AccountEvents.onUpdated(this, accounts) },
+            null,
+            true,
+        )
         Thread({
             runBlocking {
                 restoreAccounts(this@LiveImapApplication)

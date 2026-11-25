@@ -2803,9 +2803,12 @@ private fun ReaderScreen(
                                             )
                                         }
 
-                                        // minSdk 26: only the request overload is called. Never prompt from it.
+                                        // API 23 calls this overload and cannot apply navigationMayPrompt (no gesture or redirect flag).
                                         @Deprecated("Deprecated in API 24")
-                                        override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean = true
+                                        override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
+                                            if (legacyNavigationMayPrompt(url)) confirm(url)
+                                            return true
+                                        }
 
                                         override fun shouldOverrideUrlLoading(
                                             view: WebView?,

@@ -4410,3 +4410,7 @@ Instrumented fakeimap cases call LibetpanMailSession, platformJmapMailSession, a
 ## 2026-11-24 - sideload PayPal and Zelle
 
 - The sideload build shows PayPal and Zelle, and the Play build keeps the Google tip control.
+
+## 2026-11-24 - Android 6
+
+- The app installs on Android 6.

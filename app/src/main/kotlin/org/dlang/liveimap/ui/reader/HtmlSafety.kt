@@ -35,6 +35,12 @@ fun mainFrameRequestAllowed(scheme: String?): Boolean =
 fun navigationMayPrompt(hasGesture: Boolean, isRedirect: Boolean, isForMainFrame: Boolean): Boolean =
     hasGesture && !isRedirect && isForMainFrame
 
+/**
+ * API 23 calls the string [android.webkit.WebViewClient.shouldOverrideUrlLoading] overload, which has no
+ * gesture or redirect flag. A non-empty URL may prompt. The request overload still uses [navigationMayPrompt].
+ */
+fun legacyNavigationMayPrompt(url: String?): Boolean = !url.isNullOrEmpty()
+
 enum class LinkSafety { Safe, Warn, Blocked }
 
 private val blockedSchemes = setOf(
