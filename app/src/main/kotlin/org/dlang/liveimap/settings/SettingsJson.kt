@@ -11,6 +11,7 @@ import org.dlang.liveimap.ui.toolbar.IndexBarAction
 import org.dlang.liveimap.ui.toolbar.IndexBarLayout
 import org.dlang.liveimap.ui.toolbar.ReaderToolbarLayout
 import org.dlang.liveimap.ui.toolbar.SelectionBarLayout
+import org.dlang.liveimap.ui.toolbar.canonical
 import org.dlang.liveimap.ui.toolbar.defaultComposeBar
 import org.dlang.liveimap.ui.toolbar.defaultFolderBar
 import org.dlang.liveimap.ui.toolbar.defaultIndexBar
