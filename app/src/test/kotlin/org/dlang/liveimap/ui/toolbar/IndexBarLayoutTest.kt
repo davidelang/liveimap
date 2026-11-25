@@ -132,7 +132,7 @@ class IndexBarLayoutTest {
         assertEquals(emptyList<SelectionBarAction>(), swapped.hidden)
         assertEquals(
             defaultSelectionBar(),
-            moveSelectionActionBy(defaultSelectionBar(), SelectionBarAction.Seen, -1),
+            moveSelectionActionBy(defaultSelectionBar(), SelectionBarAction.SelectAll, -1),
         )
     }
 

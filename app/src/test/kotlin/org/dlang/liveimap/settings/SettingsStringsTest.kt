@@ -8,6 +8,8 @@ class SettingsStringsTest {
     @Test
     fun everyGeneratedNameIsInStringsXml() {
         val xml = listOf(
+            File("build/generated/english/sideload/res/values/strings.xml"),
+            File("app/build/generated/english/sideload/res/values/strings.xml"),
             File("build/generated/english/res/values/strings.xml"),
             File("app/build/generated/english/res/values/strings.xml"),
         ).first { it.isFile }.readText()
