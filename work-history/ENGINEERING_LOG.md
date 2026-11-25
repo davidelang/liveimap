@@ -4406,3 +4406,7 @@ Instrumented fakeimap cases call LibetpanMailSession, platformJmapMailSession, a
 ## 2026-11-20 - Device flow restart
 
 - regress force-stops the app before each device flow so the singleTask activity launches from the start.
+
+## 2026-11-24 - sideload PayPal and Zelle
+
+- The sideload build shows PayPal and Zelle, and the Play build keeps the Google tip control.
