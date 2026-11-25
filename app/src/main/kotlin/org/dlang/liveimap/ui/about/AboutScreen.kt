@@ -25,6 +25,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import com.davidlang.liveimap.BuildConfig
+import org.dlang.liveimap.ui.DeveloperSupportBlock
+import org.dlang.liveimap.ui.developerSupport
 import org.dlang.liveimap.ui.help.PRIVACY_URL
 
 private const val SUPPORT_ADDRESS = "david+liveimap@lang.hm"
@@ -45,8 +47,6 @@ fun AboutScreen(onOpenLicenses: () -> Unit) {
     val libraries = S("Libraries")
     val privacy = S("Privacy policy")
     val supportDeveloper = S("How to support the developer")
-    val tip = S("Tip with Google Play")
-    val tipPending = S("This build cannot take a tip yet.")
     val licenses = S("Open-source licenses")
     val licenseNotice = S("LiveIMAP is licensed under the Apache License 2.0")
     val noEmail = S("No email app found")
@@ -79,13 +79,10 @@ fun AboutScreen(onOpenLicenses: () -> Unit) {
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.semantics { heading() },
         )
-        Text(tipPending)
+        DeveloperSupportBlock(developerSupport())
         Row {
             TextButton(onClick = { sendSupport(context, appName, versionLine, support, noEmail) }) {
                 Text(support)
-            }
-            TextButton(onClick = {}, enabled = false) {
-                Text(tip)
             }
         }
     }

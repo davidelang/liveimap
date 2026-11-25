@@ -946,6 +946,9 @@ abstract class GenerateEnglishTask : DefaultTask() {
     @get:InputFile
     abstract val settingsScript: RegularFileProperty
 
+    @get:Input
+    abstract val side: Property<String>
+
     @get:OutputDirectory
     abstract val resOut: DirectoryProperty
 
@@ -959,6 +962,7 @@ abstract class GenerateEnglishTask : DefaultTask() {
             scriptFile.get().asFile.absolutePath,
             resOut.get().asFile.absolutePath,
             ktOut.get().asFile.absolutePath,
+            side.get(),
         )
         val proc = ProcessBuilder(command).redirectErrorStream(true).start()
         val output = proc.inputStream.bufferedReader().readText()
@@ -968,39 +972,57 @@ abstract class GenerateEnglishTask : DefaultTask() {
     }
 }
 
-// Writes en-US strings.xml and StringCatalog from S, the plural helper, and the settings tree.
-val generateEnglish = tasks.register<GenerateEnglishTask>("generateEnglish") {
+fun registerEnglish(taskName: String, sideName: String) = tasks.register<GenerateEnglishTask>(taskName) {
     scriptFile.set(file("gen-english.py"))
     sourceDir.set(file("src"))
     catalogFile.set(file("src/main/i18n/af.json"))
     treeFile.set(file("src/main/assets/settings-tree.json"))
     bindingFile.set(file("settings-display-bindings.json"))
     settingsScript.set(file("gen-settings-tree.py"))
-    resOut.set(layout.buildDirectory.dir("generated/english/res"))
-    ktOut.set(layout.buildDirectory.dir("generated/english/kotlin"))
+    side.set(sideName)
+    resOut.set(layout.buildDirectory.dir("generated/english/$sideName/res"))
+    ktOut.set(layout.buildDirectory.dir("generated/english/$sideName/kotlin"))
 }
 
+fun registerI18n(taskName: String, sideName: String, englishTask: TaskProvider<GenerateEnglishTask>) =
+    tasks.register<GenerateI18nTask>(taskName) {
+        dependsOn(englishTask)
+        stringsFile.set(layout.buildDirectory.file("generated/english/$sideName/res/values/strings.xml"))
+        i18nDir.set(file("src/main/i18n"))
+        python.set(i18nPython)
+        localeFilters.set(listOf("en") + i18nLocales)
+        treeFile.set(file("src/main/assets/settings-tree.json"))
+        bindingFile.set(file("settings-display-bindings.json"))
+        settingsScript.set(file("gen-settings-tree.py"))
+        resOut.set(layout.buildDirectory.dir("generated/i18n/$sideName/res"))
+    }
+
+// Writes en-US strings.xml and StringCatalog from S, the plural helper, and the settings tree.
+// Sideload and play each get the sentences defined on that side. generateEnglish also runs the
+// play split, so either contaminated catalog fails this task.
+val generateEnglishPlay = registerEnglish("generateEnglishPlay", "play")
+val generateEnglish = registerEnglish("generateEnglish", "sideload")
+generateEnglish.configure { dependsOn(generateEnglishPlay) }
+
 // Packages the committed catalog into values-<locale>/strings.xml. No translator. A miss stays English.
-val generateAppI18n = tasks.register<GenerateI18nTask>("generateAppI18n") {
-    dependsOn(generateEnglish)
-    stringsFile.set(layout.buildDirectory.file("generated/english/res/values/strings.xml"))
-    i18nDir.set(file("src/main/i18n"))
-    python.set(i18nPython)
-    localeFilters.set(listOf("en") + i18nLocales)
-    treeFile.set(file("src/main/assets/settings-tree.json"))
-    bindingFile.set(file("settings-display-bindings.json"))
-    settingsScript.set(file("gen-settings-tree.py"))
-    resOut.set(layout.buildDirectory.dir("generated/i18n/res"))
-}
+// A locale string is packaged only when that side's English file has the key.
+val generateAppI18n = registerI18n("generateAppI18n", "sideload", generateEnglish)
+val generateAppI18nPlay = registerI18n("generateAppI18nPlay", "play", generateEnglishPlay)
 
 generateSettingsTree.configure { dependsOn(generateAppI18n) }
 
-tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(generateAppI18n) }
+tasks.matching { it.name == "preBuild" }.configureEach {
+    dependsOn(generateAppI18n)
+    dependsOn(generateAppI18nPlay)
+}
 
 androidComponents {
     onVariants { variant ->
-        variant.sources.res?.addGeneratedSourceDirectory(generateEnglish) { it.resOut }
-        variant.sources.kotlin?.addGeneratedSourceDirectory(generateEnglish) { it.ktOut }
-        variant.sources.res?.addGeneratedSourceDirectory(generateAppI18n) { it.resOut }
+        val play = variant.name.startsWith("play")
+        val english = if (play) generateEnglishPlay else generateEnglish
+        val i18n = if (play) generateAppI18nPlay else generateAppI18n
+        variant.sources.res?.addGeneratedSourceDirectory(english) { it.resOut }
+        variant.sources.kotlin?.addGeneratedSourceDirectory(english) { it.ktOut }
+        variant.sources.res?.addGeneratedSourceDirectory(i18n) { it.resOut }
     }
 }

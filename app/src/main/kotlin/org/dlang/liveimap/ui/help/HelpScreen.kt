@@ -39,6 +39,8 @@ import org.dlang.liveimap.engine.TrafficLog
 import org.dlang.liveimap.engine.trafficText
 import org.dlang.liveimap.settings.DataStoreSettingsStore
 import org.dlang.liveimap.settings.SettingsHub
+import org.dlang.liveimap.ui.DeveloperSupportBlock
+import org.dlang.liveimap.ui.developerSupport
 
 const val HELP_ISSUES_URL = "https://github.com/davidelang/liveimap/issues"
 
@@ -143,10 +145,7 @@ fun HelpScreen() {
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { heading() },
             )
-            Text(S("This build cannot take a tip yet."))
-            TextButton(onClick = {}, enabled = false) {
-                Text(S("Tip with Google Play"))
-            }
+            DeveloperSupportBlock(developerSupport())
         }
     }
 }

@@ -490,19 +490,22 @@ def _named_quantities(args):
     return one, other
 
 
-def kotlin_sources():
+def kotlin_sources(skip=()):
     files = []
     if not SRC.is_dir():
         return files
+    skipped = set(skip)
     for path in SRC.rglob("*.kt"):
         parts = path.relative_to(SRC).parts
         if parts and parts[0] in ("test", "androidTest"):
+            continue
+        if parts and parts[0] in skipped:
             continue
         files.append(path)
     return files
 
 
-def scan_sources():
+def scan_sources(skip=()):
     sentences = []
     plurals = []
     resources = []
@@ -512,7 +515,7 @@ def scan_sources():
     seen_p = set()
     seen_es = set()
     seen_ep = set()
-    for path in kotlin_sources():
+    for path in kotlin_sources(skip):
         text = path.read_text(encoding="utf-8")
         found_s, found_p, found_r, found_es, found_ep = _scan_kotlin(text)
         for sentence in found_s:
@@ -536,7 +539,7 @@ def scan_sources():
     res_re = re.compile(r"\bR\.(?:string|plurals)\.([A-Za-z0-9_]+)")
     fq_re = re.compile(r"com\.davidlang\.liveimap\.R\.(?:string|plurals)\.([A-Za-z0-9_]+)")
     extra = []
-    for path in kotlin_sources():
+    for path in kotlin_sources(skip):
         if path.name in ("S.kt", "Literal.kt"):
             continue
         text = path.read_text(encoding="utf-8")
@@ -576,10 +579,10 @@ def _owners(order, table, sentence, plural):
     return found
 
 
-def build():
+def build(skip=()):
     order, strings, plurals = load_catalog()
     order, strings, plurals, bound = align_catalog(order, strings, plurals)
-    sentences, plural_calls, resource_names, leftover, explicit_s, explicit_p = scan_sources()
+    sentences, plural_calls, resource_names, leftover, explicit_s, explicit_p = scan_sources(skip)
     prefer = set(bound)
     prefer.update(name for name in FIXED_NAMES if name in strings or name in plurals)
     if "app_name" in strings:
@@ -680,8 +683,26 @@ def _chunked_map(lines, name, entries, item, chunk=60):
     lines.append("    }")
 
 
-def write_outputs(res_out, kt_out):
-    order, strings, plurals, chosen_s, chosen_p, named = build()
+def _rejected(forbid, order, strings, plurals, xml_path, kt_path):
+    if not forbid:
+        return None
+    emitted = []
+    for name in order:
+        if name in strings:
+            emitted.append(strings[name])
+        elif name in plurals:
+            emitted.extend(value for value in plurals[name].values() if isinstance(value, str))
+    text = "\n".join(emitted)
+    files = xml_path.read_text(encoding="utf-8")
+    files += "\n" + kt_path.read_text(encoding="utf-8").replace("\\$", "$")
+    for phrase in forbid:
+        if phrase in text or phrase in files:
+            return phrase
+    return None
+
+
+def write_outputs(res_out, kt_out, skip=(), forbid=()):
+    order, strings, plurals, chosen_s, chosen_p, named = build(skip)
     res_out = Path(res_out)
     kt_out = Path(kt_out)
     values = res_out / "values"
@@ -740,13 +761,35 @@ def write_outputs(res_out, kt_out):
     dest = kt_out / "org/dlang/liveimap/i18n"
     dest.mkdir(parents=True, exist_ok=True)
     (dest / "StringCatalog.kt").write_text("\n".join(lines), encoding="utf-8")
+    rejected = _rejected(forbid, order, strings, plurals, values / "strings.xml", dest / "StringCatalog.kt")
+    if rejected:
+        raise SystemExit("generateEnglish refused: " + rejected)
     return len(order)
 
 
 def main(argv):
-    if len(argv) != 2:
-        raise SystemExit("usage: gen-english.py <resOut> <ktOut>")
-    count = write_outputs(argv[0], argv[1])
+    if len(argv) not in (2, 3):
+        raise SystemExit("usage: gen-english.py <resOut> <ktOut> [sideload|play]")
+    side = argv[2] if len(argv) == 3 else None
+    if side == "sideload":
+        skip = ("play",)
+        forbid = (
+            "Tip with Google Play",
+            "This build cannot take a tip yet.",
+        )
+    elif side == "play":
+        skip = ("sideload",)
+        forbid = (
+            "PayPal will take $.51 or a $1 top.",
+            "paypal.me/todlang",
+            "david@lang.hm",
+        )
+    elif side is None:
+        skip = ()
+        forbid = ()
+    else:
+        raise SystemExit("side must be sideload or play")
+    count = write_outputs(argv[0], argv[1], skip, forbid)
     print("english strings", count)
 
 
