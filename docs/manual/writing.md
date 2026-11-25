@@ -22,7 +22,7 @@ Back on a message that was edited asks before discard.
 
 ## More
 
-More holds the rest of the compose actions, including Customize toolbar.
+More holds the rest of the compose actions, including Customize toolbar. A toolbar button can show its icon or a text label.
 
 Cc/Bcc shows the copy fields. To address book picks an address from the address book.
 

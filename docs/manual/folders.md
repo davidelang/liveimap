@@ -20,7 +20,7 @@ Refresh loads the folder list again.
 
 ## More
 
-More holds Collapse all, Save as default view, Reset to default view, and Customize toolbar. Unsent is in More only while this phone holds mail that has not been sent. There is no picture of it.
+More holds Collapse all, Save as default view, Reset to default view, and Customize toolbar. Those overflow commands can sit on the toolbar. Unsent is in More only while this phone holds mail that has not been sent. There is no picture of it.
 
 ## Compose
 

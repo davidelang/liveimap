@@ -131,6 +131,31 @@ class AccountSettingsTest {
     }
 
     @Test
+    fun noneSwipeRoundTripsAndDefaultsStay() {
+        val none = SwipeBinding(SwipeAction.None)
+        val settings = Settings(swipeTrailing = none)
+        val text = settings.encodeUi()
+        assertTrue(text.contains("\"swipeTrailing\":{\"action\":\"None\",\"moveMailbox\":\"\",\"flag\":\"\"}"))
+        assertEquals(none, roundTrip(settings).swipeTrailing)
+        assertEquals(SwipeAction.Delete, Settings().swipeTrailing.action)
+        assertEquals(SwipeAction.ReplyAll, Settings().swipeLeading.action)
+        assertEquals(SwipeAction.Delete, Settings().readerSwipeTrailing.action)
+        assertEquals(SwipeAction.ReplyAll, Settings().readerSwipeLeading.action)
+        val omitted = documentWithout(
+            Settings().encodeUi(),
+            "swipeTrailing",
+            "swipeLeading",
+            "readerSwipeTrailing",
+            "readerSwipeLeading",
+        )
+        val decoded = decodeSettings(omitted)
+        assertEquals(SwipeAction.Delete, decoded.swipeTrailing.action)
+        assertEquals(SwipeAction.ReplyAll, decoded.swipeLeading.action)
+        assertEquals(SwipeAction.Delete, decoded.readerSwipeTrailing.action)
+        assertEquals(SwipeAction.ReplyAll, decoded.readerSwipeLeading.action)
+    }
+
+    @Test
     fun readerSwipeDeleteRoundTrip() {
         val settings = Settings(readerSwipeTrailing = SwipeBinding(SwipeAction.Delete))
         val text = settings.encodeUi()

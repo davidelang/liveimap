@@ -209,4 +209,5 @@ private val swipeActionResources = mapOf(
     "FlagScreen" to "label_flag_screen",
     "Next" to "reader_next",
     "Previous" to "reader_previous",
+    "None" to "no_action",
 )

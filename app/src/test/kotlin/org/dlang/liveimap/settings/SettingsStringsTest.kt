@@ -15,7 +15,7 @@ class SettingsStringsTest {
             "label_arrival", "label_date", "label_from", "compose_subject", "compose_to", "compose_cc",
             "label_size", "label_thread", "label_ordered_subject", "drawer_delete", "label_move",
             "compose_reply", "compose_reply_all", "label_set_flag", "label_clear_flag", "label_flag_screen",
-            "reader_next", "reader_previous",
+            "reader_next", "reader_previous", "no_action",
         )
         for (name in summaryNames) {
             assertTrue(name, name in SettingsTreeGenerated.resourceNames)

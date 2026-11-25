@@ -132,6 +132,7 @@ data class FolderView(
 )
 
 enum class SwipeAction {
+    None,
     Delete,
     Move,
     Reply,

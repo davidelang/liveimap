@@ -1221,6 +1221,7 @@ _ALWAYS_RESOURCE_NAMES = (
     "label_flag_screen",
     "reader_next",
     "reader_previous",
+    "no_action",
     "settings_group_server_title",
 )
 

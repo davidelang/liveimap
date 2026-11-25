@@ -76,6 +76,11 @@ class IndexWindowTest {
         assertEquals(leading, indexSwipeBinding(-100f, 250f, leftToRight = false, multiSelect = false, trailing, leading))
         assertNull(indexSwipeBinding(-100f, 100f, leftToRight = true, multiSelect = true, trailing, leading))
         assertNull(indexSwipeBinding(-100f, 0f, leftToRight = true, multiSelect = false, trailing, leading))
+        val none = SwipeBinding(SwipeAction.None)
+        assertNull(indexSwipeBinding(-100f, 100f, leftToRight = true, multiSelect = false, none, leading))
+        assertEquals(leading, indexSwipeBinding(100f, 100f, leftToRight = true, multiSelect = false, none, leading))
+        assertNull(indexSwipeBinding(-100f, 100f, leftToRight = true, multiSelect = false, none, none))
+        assertNull(indexSwipeBinding(100f, 100f, leftToRight = true, multiSelect = false, none, none))
         assertEquals("", barMoveMailbox(Settings()))
         val move = Settings(
             swipeTrailing = SwipeBinding(SwipeAction.Move, moveMailbox = ""),
@@ -102,6 +107,7 @@ class IndexWindowTest {
         assertEquals(SwipeVisual("secondaryContainer", "flag"), swipeVisual(SwipeAction.FlagScreen))
         assertEquals(SwipeVisual("primaryContainer", "arrow_forward"), swipeVisual(SwipeAction.Next))
         assertEquals(SwipeVisual("primaryContainer", "arrow_back"), swipeVisual(SwipeAction.Previous))
+        assertEquals(SwipeVisual("", ""), swipeVisual(SwipeAction.None))
     }
 
     @Test

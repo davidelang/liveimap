@@ -45,6 +45,7 @@ FIXED_NAMES = (
     "label_flag_screen",
     "reader_next",
     "reader_previous",
+    "no_action",
 )
 
 Q_ORDER = ("zero", "one", "two", "few", "many", "other")

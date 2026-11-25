@@ -1,6 +1,9 @@
 package org.dlang.liveimap.ui.toolbar
 
 import org.dlang.liveimap.settings.Settings
+import org.dlang.liveimap.settings.encodeJson
+import org.dlang.liveimap.settings.indexBarJson
+import org.dlang.liveimap.settings.readIndexBar
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -11,18 +14,33 @@ class IndexBarLayoutTest {
     fun defaultLayoutAndTail() {
         val layout = defaultIndexBar()
         assertEquals(listOf(IndexBarAction.Search), layout.toolbar)
-        assertEquals(listOf(IndexBarAction.Refresh, IndexBarAction.Filter), layout.overflow)
-        assertEquals(emptyList<IndexBarAction>(), layout.hidden)
         assertEquals(
             listOf(
-                IndexMenuEntry.Divider,
-                IndexMenuEntry.Action(IndexBarAction.Refresh),
-                IndexMenuEntry.Action(IndexBarAction.Filter),
-                IndexMenuEntry.Divider,
-                IndexMenuEntry.Customize,
+                IndexBarAction.Newest,
+                IndexBarAction.Oldest,
+                IndexBarAction.Arrival,
+                IndexBarAction.Date,
+                IndexBarAction.From,
+                IndexBarAction.Subject,
+                IndexBarAction.To,
+                IndexBarAction.Cc,
+                IndexBarAction.Size,
+                IndexBarAction.Thread,
+                IndexBarAction.OrderedSubject,
+                IndexBarAction.OpenAt,
+                IndexBarAction.Expunge,
+                IndexBarAction.SelectAll,
+                IndexBarAction.FolderInfo,
+                IndexBarAction.Jump,
+                IndexBarAction.NextUnread,
+                IndexBarAction.MarkAllRead,
+                IndexBarAction.Refresh,
+                IndexBarAction.Filter,
             ),
-            indexMenuTail(layout),
+            layout.overflow,
         )
+        assertEquals(emptyList<IndexBarAction>(), layout.hidden)
+        assertEquals(indexTail(layout), indexMenuTail(layout))
         assertEquals(layout, resetIndexBar())
     }
 
@@ -30,36 +48,14 @@ class IndexBarLayoutTest {
     fun moveToOverflowAndHidden() {
         val overflow = moveIndexAction(defaultIndexBar(), IndexBarAction.Search, BarSection.Overflow)
         assertEquals(emptyList<IndexBarAction>(), overflow.toolbar)
-        assertEquals(
-            listOf(IndexBarAction.Refresh, IndexBarAction.Filter, IndexBarAction.Search),
-            overflow.overflow,
-        )
+        assertEquals(defaultIndexBar().overflow + IndexBarAction.Search, overflow.overflow)
         assertEquals(emptyList<IndexBarAction>(), overflow.hidden)
-        assertEquals(
-            listOf(
-                IndexMenuEntry.Divider,
-                IndexMenuEntry.Action(IndexBarAction.Refresh),
-                IndexMenuEntry.Action(IndexBarAction.Filter),
-                IndexMenuEntry.Action(IndexBarAction.Search),
-                IndexMenuEntry.Divider,
-                IndexMenuEntry.Customize,
-            ),
-            indexMenuTail(overflow),
-        )
+        assertEquals(indexTail(overflow), indexMenuTail(overflow))
         val hidden = moveIndexAction(defaultIndexBar(), IndexBarAction.Search, BarSection.Hidden)
         assertFalse(hidden.toolbar.contains(IndexBarAction.Search))
         assertFalse(hidden.overflow.contains(IndexBarAction.Search))
         assertEquals(listOf(IndexBarAction.Search), hidden.hidden)
-        assertEquals(
-            listOf(
-                IndexMenuEntry.Divider,
-                IndexMenuEntry.Action(IndexBarAction.Refresh),
-                IndexMenuEntry.Action(IndexBarAction.Filter),
-                IndexMenuEntry.Divider,
-                IndexMenuEntry.Customize,
-            ),
-            indexMenuTail(hidden),
-        )
+        assertEquals(indexTail(hidden), indexMenuTail(hidden))
         assertEquals(
             defaultIndexBar(),
             moveIndexAction(defaultIndexBar(), IndexBarAction.Search, BarSection.Toolbar),
@@ -70,7 +66,13 @@ class IndexBarLayoutTest {
     fun moveByOneLeavesTheEnds() {
         val swapped = moveIndexActionBy(defaultIndexBar(), IndexBarAction.Filter, -1)
         assertEquals(listOf(IndexBarAction.Search), swapped.toolbar)
-        assertEquals(listOf(IndexBarAction.Filter, IndexBarAction.Refresh), swapped.overflow)
+        val expect = defaultIndexBar().overflow.toMutableList()
+        val at = expect.indexOf(IndexBarAction.Filter)
+        assertEquals(IndexBarAction.Refresh, expect[at - 1])
+        val neighbor = expect[at - 1]
+        expect[at - 1] = expect[at]
+        expect[at] = neighbor
+        assertEquals(expect, swapped.overflow)
         assertEquals(emptyList<IndexBarAction>(), swapped.hidden)
         val stayed = moveIndexActionBy(defaultIndexBar(), IndexBarAction.Search, 1)
         assertEquals(defaultIndexBar(), stayed)
@@ -82,6 +84,16 @@ class IndexBarLayoutTest {
         assertEquals(listOf(SelectionBarAction.Delete), layout.toolbar)
         assertEquals(
             listOf(
+                SelectionBarAction.SelectAll,
+                SelectionBarAction.MarkDeleted,
+                SelectionBarAction.MoveToTrash,
+                SelectionBarAction.DeletePermanently,
+                SelectionBarAction.MarkAnswered,
+                SelectionBarAction.MarkUnanswered,
+                SelectionBarAction.Undelete,
+                SelectionBarAction.Bounce,
+                SelectionBarAction.ForwardStyle,
+                SelectionBarAction.ClearSelection,
                 SelectionBarAction.Seen,
                 SelectionBarAction.Flag,
                 SelectionBarAction.Move,
@@ -89,17 +101,7 @@ class IndexBarLayoutTest {
             layout.overflow,
         )
         assertEquals(emptyList<SelectionBarAction>(), layout.hidden)
-        assertEquals(
-            listOf(
-                SelectionMenuEntry.Divider,
-                SelectionMenuEntry.Action(SelectionBarAction.Seen),
-                SelectionMenuEntry.Action(SelectionBarAction.Flag),
-                SelectionMenuEntry.Action(SelectionBarAction.Move),
-                SelectionMenuEntry.Divider,
-                SelectionMenuEntry.Customize,
-            ),
-            selectionMenuTail(layout),
-        )
+        assertEquals(selectionTail(layout), selectionMenuTail(layout))
         assertEquals(layout, resetSelectionBar())
     }
 
@@ -107,28 +109,9 @@ class IndexBarLayoutTest {
     fun moveSelectionToOverflowAndHidden() {
         val overflow = moveSelectionAction(defaultSelectionBar(), SelectionBarAction.Delete, BarSection.Overflow)
         assertEquals(emptyList<SelectionBarAction>(), overflow.toolbar)
-        assertEquals(
-            listOf(
-                SelectionBarAction.Seen,
-                SelectionBarAction.Flag,
-                SelectionBarAction.Move,
-                SelectionBarAction.Delete,
-            ),
-            overflow.overflow,
-        )
+        assertEquals(defaultSelectionBar().overflow + SelectionBarAction.Delete, overflow.overflow)
         assertEquals(emptyList<SelectionBarAction>(), overflow.hidden)
-        assertEquals(
-            listOf(
-                SelectionMenuEntry.Divider,
-                SelectionMenuEntry.Action(SelectionBarAction.Seen),
-                SelectionMenuEntry.Action(SelectionBarAction.Flag),
-                SelectionMenuEntry.Action(SelectionBarAction.Move),
-                SelectionMenuEntry.Action(SelectionBarAction.Delete),
-                SelectionMenuEntry.Divider,
-                SelectionMenuEntry.Customize,
-            ),
-            selectionMenuTail(overflow),
-        )
+        assertEquals(selectionTail(overflow), selectionMenuTail(overflow))
         val hidden = moveSelectionAction(defaultSelectionBar(), SelectionBarAction.Move, BarSection.Hidden)
         assertFalse(hidden.toolbar.contains(SelectionBarAction.Move))
         assertFalse(hidden.overflow.contains(SelectionBarAction.Move))
@@ -139,14 +122,13 @@ class IndexBarLayoutTest {
     fun moveSelectionByOneLeavesTheStart() {
         val swapped = moveSelectionActionBy(defaultSelectionBar(), SelectionBarAction.Flag, 1)
         assertEquals(listOf(SelectionBarAction.Delete), swapped.toolbar)
-        assertEquals(
-            listOf(
-                SelectionBarAction.Seen,
-                SelectionBarAction.Move,
-                SelectionBarAction.Flag,
-            ),
-            swapped.overflow,
-        )
+        val selectionExpect = defaultSelectionBar().overflow.toMutableList()
+        val flagAt = selectionExpect.indexOf(SelectionBarAction.Flag)
+        assertEquals(SelectionBarAction.Move, selectionExpect[flagAt + 1])
+        val selectionNeighbor = selectionExpect[flagAt + 1]
+        selectionExpect[flagAt + 1] = selectionExpect[flagAt]
+        selectionExpect[flagAt] = selectionNeighbor
+        assertEquals(selectionExpect, swapped.overflow)
         assertEquals(emptyList<SelectionBarAction>(), swapped.hidden)
         assertEquals(
             defaultSelectionBar(),
@@ -164,6 +146,7 @@ class IndexBarLayoutTest {
                 FolderBarAction.CollapseAll,
                 FolderBarAction.SaveDefault,
                 FolderBarAction.ResetDefault,
+                FolderBarAction.Unsent,
             ),
             layout.overflow,
         )
@@ -185,7 +168,7 @@ class IndexBarLayoutTest {
                 FolderMenuEntry.Action(FolderBarAction.CollapseAll),
                 FolderMenuEntry.Action(FolderBarAction.SaveDefault),
                 FolderMenuEntry.Action(FolderBarAction.ResetDefault),
-                FolderMenuEntry.Unsent,
+                FolderMenuEntry.Action(FolderBarAction.Unsent),
                 FolderMenuEntry.Divider,
                 FolderMenuEntry.Customize,
             ),
@@ -205,6 +188,7 @@ class IndexBarLayoutTest {
                 FolderBarAction.CollapseAll,
                 FolderBarAction.SaveDefault,
                 FolderBarAction.ResetDefault,
+                FolderBarAction.Unsent,
                 FolderBarAction.Refresh,
             ),
             overflow.overflow,
@@ -220,13 +204,14 @@ class IndexBarLayoutTest {
                 FolderBarAction.SaveDefault,
                 FolderBarAction.CollapseAll,
                 FolderBarAction.ResetDefault,
+                FolderBarAction.Unsent,
             ),
             swapped.overflow,
         )
         assertEquals(listOf(FolderBarAction.Refresh), swapped.toolbar)
         assertEquals(
             defaultFolderBar(),
-            moveFolderActionBy(defaultFolderBar(), FolderBarAction.ResetDefault, 1),
+            moveFolderActionBy(defaultFolderBar(), FolderBarAction.Unsent, 1),
         )
     }
 
@@ -321,6 +306,9 @@ class IndexBarLayoutTest {
         )
         assertEquals(
             listOf(
+                ReaderToolbarAction.MarkDeleted,
+                ReaderToolbarAction.MoveToTrash,
+                ReaderToolbarAction.DeletePermanently,
                 ReaderToolbarAction.Refresh,
                 ReaderToolbarAction.ReplyAll,
                 ReaderToolbarAction.Forward,
@@ -328,6 +316,15 @@ class IndexBarLayoutTest {
                 ReaderToolbarAction.Spam,
                 ReaderToolbarAction.Bounce,
                 ReaderToolbarAction.Headers,
+                ReaderToolbarAction.Save,
+                ReaderToolbarAction.TakeAddress,
+                ReaderToolbarAction.FilterLike,
+                ReaderToolbarAction.OriginalColors,
+                ReaderToolbarAction.SenderImages,
+                ReaderToolbarAction.ListImages,
+                ReaderToolbarAction.ForwardStyle,
+                ReaderToolbarAction.BodyHeaders,
+                ReaderToolbarAction.Raw,
             ),
             fresh.overflow,
         )
@@ -461,4 +458,31 @@ class IndexBarLayoutTest {
         assertEquals(emptyList<Int>(), none.rowSizes)
         assertFalse(none.overflowsCap)
     }
+
+    @Test
+    fun newCommandMovesOntoTheToolbarAndFaceSurvivesJson() {
+        val moved = moveIndexAction(defaultIndexBar(), IndexBarAction.Expunge, BarSection.Toolbar)
+        assertEquals(listOf(IndexBarAction.Search, IndexBarAction.Expunge), moved.toolbar)
+        assertFalse(moved.overflow.contains(IndexBarAction.Expunge))
+        assertEquals(defaultIndexBar(), parseIndexBar("T:|O:|H:"))
+        assertEquals(defaultSelectionBar(), parseSelectionBar("T:|O:|H:"))
+        assertEquals(defaultFolderBar(), parseFolderBar("T:|O:|H:"))
+        assertEquals(defaultReaderToolbar(), parseReaderToolbar("T:|O:|H:"))
+        assertEquals(defaultComposeBar(), parseComposeBar("T:|O:|H:"))
+        val faced = indexFace(defaultIndexBar(), IndexBarAction.Search, ButtonFace(text = "Find", icon = "search"))
+        val read = readIndexBar(indexBarJson(faced))
+        assertEquals(ButtonFace("Find", "search"), read.faces[IndexBarAction.Search])
+        assertEquals(listOf(IndexBarAction.Search), read.toolbar)
+        val cleared = indexFace(faced, IndexBarAction.Search, ButtonFace())
+        assertFalse(encodeJson(indexBarJson(cleared)).contains("\"faces\""))
+        assertEquals(emptyMap<IndexBarAction, ButtonFace>(), readIndexBar(indexBarJson(cleared)).faces)
+        val unknown = indexFace(defaultIndexBar(), IndexBarAction.Newest, ButtonFace(icon = "not-an-icon"))
+        assertEquals(emptyMap<IndexBarAction, ButtonFace>(), readIndexBar(indexBarJson(unknown)).faces)
+    }
 }
+
+private fun indexTail(layout: IndexBarLayout): List<IndexMenuEntry> =
+    layout.overflow.map { IndexMenuEntry.Action(it) } + listOf(IndexMenuEntry.Divider, IndexMenuEntry.Customize)
+
+private fun selectionTail(layout: SelectionBarLayout): List<SelectionMenuEntry> =
+    layout.overflow.map { SelectionMenuEntry.Action(it) } + listOf(SelectionMenuEntry.Divider, SelectionMenuEntry.Customize)

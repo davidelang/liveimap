@@ -197,12 +197,16 @@ import org.dlang.liveimap.ui.folder.FolderListModel
 import org.dlang.liveimap.ui.folder.nextUnseenFolder
 import org.dlang.liveimap.ui.mailBarInsets
 import org.dlang.liveimap.ui.mailScreenInsets
+import org.dlang.liveimap.ui.toolbar.BarActionControl
+import org.dlang.liveimap.ui.toolbar.ButtonFace
 import org.dlang.liveimap.ui.toolbar.IndexBarAction
 import org.dlang.liveimap.ui.toolbar.IndexMenuEntry
 import org.dlang.liveimap.ui.toolbar.SelectionBarAction
 import org.dlang.liveimap.ui.toolbar.SelectionMenuEntry
 import org.dlang.liveimap.ui.toolbar.ToolbarIconRows
+import org.dlang.liveimap.ui.toolbar.indexDefaultIcon
 import org.dlang.liveimap.ui.toolbar.indexMenuTail
+import org.dlang.liveimap.ui.toolbar.selectionDefaultIcon
 import org.dlang.liveimap.ui.toolbar.selectionMenuTail
 import org.dlang.liveimap.ui.toolbar.toolbarExpandedHeight
 import java.time.DateTimeException
@@ -327,10 +331,48 @@ private fun IndexFilterMenu(
     }
 }
 
-private fun indexBarActionRes(action: IndexBarAction): String = when (action) {
-    IndexBarAction.Refresh -> org.dlang.liveimap.i18n.literal.S("Refresh")
-    IndexBarAction.Search -> org.dlang.liveimap.i18n.literal.S("Search")
-    IndexBarAction.Filter -> org.dlang.liveimap.i18n.literal.S("Filter")
+@Composable
+private fun indexActionTitle(action: IndexBarAction): String = when (action) {
+    IndexBarAction.Newest -> S("Newest")
+    IndexBarAction.Oldest -> S("Oldest")
+    IndexBarAction.Arrival -> S("Arrival")
+    IndexBarAction.Date -> S("Date")
+    IndexBarAction.From -> S("From")
+    IndexBarAction.Subject -> S("Subject")
+    IndexBarAction.To -> S("To")
+    IndexBarAction.Cc -> S("Cc")
+    IndexBarAction.Size -> S("Size")
+    IndexBarAction.Thread -> S("Thread")
+    IndexBarAction.OrderedSubject -> S("Ordered subject")
+    IndexBarAction.OpenAt -> S("Open this folder at…", name = "label_open_at")
+    IndexBarAction.Expunge -> S("Expunge…")
+    IndexBarAction.SelectAll -> S("Select all")
+    IndexBarAction.FolderInfo -> S("Folder info")
+    IndexBarAction.Jump -> S("Jump to number…")
+    IndexBarAction.NextUnread -> S("Next unread")
+    IndexBarAction.MarkAllRead -> S("Mark all read")
+    IndexBarAction.Refresh -> S("Refresh")
+    IndexBarAction.Search -> S("Search")
+    IndexBarAction.Filter -> S("Filter")
+}
+
+@Composable
+private fun indexActionHelp(action: IndexBarAction): String = when (action) {
+    IndexBarAction.Newest, IndexBarAction.Oldest -> S("Sorts in this direction.")
+    IndexBarAction.Arrival, IndexBarAction.Date, IndexBarAction.From, IndexBarAction.Subject,
+    IndexBarAction.To, IndexBarAction.Cc, IndexBarAction.Size, IndexBarAction.Thread,
+    IndexBarAction.OrderedSubject,
+    -> S("Sorts by this field.")
+    IndexBarAction.OpenAt -> S("Chooses where the index opens.")
+    IndexBarAction.Expunge -> S("Removes messages marked deleted.")
+    IndexBarAction.SelectAll -> S("Selects every message in the list.")
+    IndexBarAction.FolderInfo -> S("Shows this folder's counts.")
+    IndexBarAction.Jump -> S("Jumps to a message number.")
+    IndexBarAction.NextUnread -> S("Opens the next unread message.")
+    IndexBarAction.MarkAllRead -> S("Marks the messages in this folder read.")
+    IndexBarAction.Refresh -> S("Reloads this folder.")
+    IndexBarAction.Search -> S("Opens search.")
+    IndexBarAction.Filter -> S("Opens the filter choices.")
 }
 
 data class IndexAppearance(
@@ -2999,26 +3041,32 @@ private fun MessageIndexLoaded(
     @Composable
     fun IndexSelectionMenu() {
                                 ObscuredTouchFilter()
-                                val selectAll = S("Select all")
-                                HelpDropdownMenuItem(
-                                    label = selectAll,
-                                    help = S("Selects every message in the list."),
-                                    page = "messages.html",
-                                    text = { Text(selectAll) },
-                                    onClick = {
-                                        selectionMore = false
-                                        selectAllMessages()
-                                    },
-                                )
-                                for (policy in alternateDeletePolicies(effectivePolicy, uidPlusNow, trashKnown)) {
-                                    val policyLabel = deletePolicyLabel(policy)
-                                    HelpDropdownMenuItem(
-                                        label = policyLabel,
-                                        help = S("Deletes with this policy."),
-                                        page = "messages.html",
-                                        text = { Text(policyLabel) },
-                                        onClick = {
+                                val alternates = alternateDeletePolicies(effectivePolicy, uidPlusNow, trashKnown)
+                                val oneMessage = !allMailbox && selected.size == 1 && selectedHits.isEmpty()
+                                fun shown(action: SelectionBarAction): Boolean = when (action) {
+                                    SelectionBarAction.MarkDeleted -> DeletePolicy.MarkDeleted in alternates
+                                    SelectionBarAction.MoveToTrash -> DeletePolicy.MoveToTrash in alternates
+                                    SelectionBarAction.DeletePermanently -> DeletePolicy.DeletePermanently in alternates
+                                    SelectionBarAction.Undelete -> showUndelete
+                                    SelectionBarAction.ForwardStyle -> oneMessage
+                                    else -> true
+                                }
+                                fun run(action: SelectionBarAction) {
+                                    when (action) {
+                                        SelectionBarAction.SelectAll -> {
                                             selectionMore = false
+                                            selectAllMessages()
+                                        }
+                                        SelectionBarAction.MarkDeleted,
+                                        SelectionBarAction.MoveToTrash,
+                                        SelectionBarAction.DeletePermanently,
+                                        -> {
+                                            selectionMore = false
+                                            val policy = when (action) {
+                                                SelectionBarAction.MarkDeleted -> DeletePolicy.MarkDeleted
+                                                SelectionBarAction.MoveToTrash -> DeletePolicy.MoveToTrash
+                                                else -> DeletePolicy.DeletePermanently
+                                            }
                                             val uids = selected.map { it.uid }
                                             val hits = selectedHits.map { it.mailbox to it.uid }
                                             val entire = allMailbox
@@ -3036,57 +3084,17 @@ private fun MessageIndexLoaded(
                                                     applyDeletePolicy(policy, uids, entire, trash, hits)
                                                 }
                                             }
-                                        },
-                                    )
-                                }
-                                val markAnswered = S("Mark answered")
-                                HelpDropdownMenuItem(
-                                    label = markAnswered,
-                                    help = S("Marks the selection answered."),
-                                    page = "messages.html",
-                                    text = { Text(markAnswered) },
-                                    onClick = { applySelectionFlags(setOf("\\Answered"), emptySet()) },
-                                )
-                                val markUnanswered = S("Mark unanswered")
-                                HelpDropdownMenuItem(
-                                    label = markUnanswered,
-                                    help = S("Clears answered on the selection."),
-                                    page = "messages.html",
-                                    text = { Text(markUnanswered) },
-                                    onClick = { applySelectionFlags(emptySet(), setOf("\\Answered")) },
-                                )
-                                if (showUndelete) {
-                                    val undelete = S("Undelete")
-                                    HelpDropdownMenuItem(
-                                        label = undelete,
-                                        help = S("Clears deleted on the selection."),
-                                        page = "messages.html",
-                                        text = { Text(undelete) },
-                                        onClick = { applySelectionFlags(emptySet(), setOf("\\Deleted")) },
-                                    )
-                                }
-                                val bounce = S("Bounce")
-                                HelpDropdownMenuItem(
-                                    label = bounce,
-                                    help = S("Bounces the selected message."),
-                                    page = "messages.html",
-                                    text = { Text(bounce) },
-                                    enabled = !allMailbox && selectedHits.isEmpty(), // a bounce seed names one folder
-                                    onClick = {
-                                        selectionMore = false
-                                        onCompose(model.bounceSeed(selected.map { it.uid }))
-                                    },
-                                )
-                                if (!allMailbox && selected.size == 1 && selectedHits.isEmpty()) {
-                                    val oneUid = selected.single().uid
-                                    val forwardLabel = forwardStyleName(account.forwardAsAttachment)
-                                    HelpDropdownMenuItem(
-                                        label = forwardLabel,
-                                        help = S("Forwards in this style."),
-                                        page = "messages.html",
-                                        text = { Text(forwardLabel) },
-                                        onClick = {
+                                        }
+                                        SelectionBarAction.MarkAnswered -> applySelectionFlags(setOf("\\Answered"), emptySet())
+                                        SelectionBarAction.MarkUnanswered -> applySelectionFlags(emptySet(), setOf("\\Answered"))
+                                        SelectionBarAction.Undelete -> applySelectionFlags(emptySet(), setOf("\\Deleted"))
+                                        SelectionBarAction.Bounce -> {
                                             selectionMore = false
+                                            onCompose(model.bounceSeed(selected.map { it.uid }))
+                                        }
+                                        SelectionBarAction.ForwardStyle -> {
+                                            selectionMore = false
+                                            val oneUid = selected.single().uid
                                             onCompose(
                                                 ComposeSeed(
                                                     ComposeKind.Forward,
@@ -3096,48 +3104,72 @@ private fun MessageIndexLoaded(
                                                     forwardAsAttachment = !account.forwardAsAttachment,
                                                 ),
                                             )
-                                        },
-                                    )
+                                        }
+                                        SelectionBarAction.ClearSelection -> clearSelection()
+                                        SelectionBarAction.Seen -> {
+                                            selectionMore = false
+                                            toggleSeen()
+                                        }
+                                        SelectionBarAction.Flag -> {
+                                            selectionMore = false
+                                            toggleFlag()
+                                        }
+                                        SelectionBarAction.Move -> {
+                                            selectionMore = false
+                                            moveSelected()
+                                        }
+                                        SelectionBarAction.Delete -> {
+                                            selectionMore = false
+                                            deleteSelected()
+                                        }
+                                    }
                                 }
-                                val clearSelectionLabel = S("Clear selection")
-                                HelpDropdownMenuItem(
-                                    label = clearSelectionLabel,
-                                    help = S("Clears the selection."),
-                                    page = "messages.html",
-                                    text = { Text(clearSelectionLabel) },
-                                    onClick = { clearSelection() },
-                                )
                                 for (entry in selectionMenuTail(selectionLayout)) {
                                     when (entry) {
                                         SelectionMenuEntry.Divider -> HorizontalDivider()
                                         is SelectionMenuEntry.Action -> {
                                             val action = entry.action
+                                            if (!shown(action)) continue
                                             val label = when (action) {
                                                 SelectionBarAction.Seen -> seenText
                                                 SelectionBarAction.Flag -> flagText
                                                 SelectionBarAction.Move -> moveText
                                                 SelectionBarAction.Delete -> deletePolicyLabel(effectivePolicy)
+                                                SelectionBarAction.MarkDeleted -> deletePolicyLabel(DeletePolicy.MarkDeleted)
+                                                SelectionBarAction.MoveToTrash -> deletePolicyLabel(DeletePolicy.MoveToTrash)
+                                                SelectionBarAction.DeletePermanently -> deletePolicyLabel(DeletePolicy.DeletePermanently)
+                                                SelectionBarAction.ForwardStyle -> forwardStyleName(account.forwardAsAttachment)
+                                                SelectionBarAction.SelectAll -> S("Select all")
+                                                SelectionBarAction.MarkAnswered -> S("Mark answered")
+                                                SelectionBarAction.MarkUnanswered -> S("Mark unanswered")
+                                                SelectionBarAction.Undelete -> S("Undelete")
+                                                SelectionBarAction.Bounce -> S("Bounce")
+                                                SelectionBarAction.ClearSelection -> S("Clear selection")
                                             }
                                             val help = when (action) {
                                                 SelectionBarAction.Seen -> S("Marks the selection seen or unseen.")
                                                 SelectionBarAction.Flag -> S("Flags or unflags the selection.")
                                                 SelectionBarAction.Move -> S("Moves the selection.")
-                                                SelectionBarAction.Delete -> S("Deletes with this policy.")
+                                                SelectionBarAction.Delete,
+                                                SelectionBarAction.MarkDeleted,
+                                                SelectionBarAction.MoveToTrash,
+                                                SelectionBarAction.DeletePermanently,
+                                                -> S("Deletes with this policy.")
+                                                SelectionBarAction.SelectAll -> S("Selects every message in the list.")
+                                                SelectionBarAction.MarkAnswered -> S("Marks the selection answered.")
+                                                SelectionBarAction.MarkUnanswered -> S("Clears answered on the selection.")
+                                                SelectionBarAction.Undelete -> S("Clears deleted on the selection.")
+                                                SelectionBarAction.Bounce -> S("Bounces the selected message.")
+                                                SelectionBarAction.ForwardStyle -> S("Forwards in this style.")
+                                                SelectionBarAction.ClearSelection -> S("Clears the selection.")
                                             }
                                             HelpDropdownMenuItem(
                                                 label = label,
                                                 help = help,
                                                 page = "messages.html",
                                                 text = { Text(label) },
-                                                onClick = {
-                                                    selectionMore = false
-                                                    when (action) {
-                                                        SelectionBarAction.Seen -> toggleSeen()
-                                                        SelectionBarAction.Flag -> toggleFlag()
-                                                        SelectionBarAction.Move -> moveSelected()
-                                                        SelectionBarAction.Delete -> deleteSelected()
-                                                    }
-                                                },
+                                                enabled = action != SelectionBarAction.Bounce || (!allMailbox && selectedHits.isEmpty()),
+                                                onClick = { run(action) },
                                             )
                                         }
                                         SelectionMenuEntry.Customize -> {
@@ -3158,40 +3190,110 @@ private fun MessageIndexLoaded(
     }
 
                         val selectionIcons = ArrayList<@Composable () -> Unit>(selectionLayout.toolbar.size)
+                        val selectionAlternates = alternateDeletePolicies(effectivePolicy, uidPlusNow, trashKnown)
                         for (action in selectionLayout.toolbar) {
-                            when (action) {
-                                SelectionBarAction.Seen -> selectionIcons.add {
-                                    IconButton(onClick = { toggleSeen() }) {
-                                        Icon(
-                                            imageVector = if (markUnread) Icons.Filled.Email else Icons.Filled.Drafts,
-                                            contentDescription = seenText,
-                                        )
-                                    }
+                            val show = when (action) {
+                                SelectionBarAction.MarkDeleted -> DeletePolicy.MarkDeleted in selectionAlternates
+                                SelectionBarAction.MoveToTrash -> DeletePolicy.MoveToTrash in selectionAlternates
+                                SelectionBarAction.DeletePermanently -> DeletePolicy.DeletePermanently in selectionAlternates
+                                SelectionBarAction.Undelete -> showUndelete
+                                SelectionBarAction.ForwardStyle -> !allMailbox && selected.size == 1 && selectedHits.isEmpty()
+                                else -> true
+                            }
+                            if (!show) continue
+                            val face = selectionLayout.faces[action] ?: ButtonFace()
+                            val enabled = action != SelectionBarAction.Bounce || (!allMailbox && selectedHits.isEmpty())
+                            selectionIcons.add {
+                                val label = when (action) {
+                                    SelectionBarAction.Seen -> seenText
+                                    SelectionBarAction.Flag -> flagText
+                                    SelectionBarAction.Move -> moveText
+                                    SelectionBarAction.Delete -> deletePolicyLabel(effectivePolicy)
+                                    SelectionBarAction.MarkDeleted -> deletePolicyLabel(DeletePolicy.MarkDeleted)
+                                    SelectionBarAction.MoveToTrash -> deletePolicyLabel(DeletePolicy.MoveToTrash)
+                                    SelectionBarAction.DeletePermanently -> deletePolicyLabel(DeletePolicy.DeletePermanently)
+                                    SelectionBarAction.ForwardStyle -> forwardStyleName(account.forwardAsAttachment)
+                                    SelectionBarAction.SelectAll -> S("Select all")
+                                    SelectionBarAction.MarkAnswered -> S("Mark answered")
+                                    SelectionBarAction.MarkUnanswered -> S("Mark unanswered")
+                                    SelectionBarAction.Undelete -> S("Undelete")
+                                    SelectionBarAction.Bounce -> S("Bounce")
+                                    SelectionBarAction.ClearSelection -> S("Clear selection")
                                 }
-                                SelectionBarAction.Flag -> selectionIcons.add {
-                                    IconButton(onClick = { toggleFlag() }) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Flag,
-                                            contentDescription = flagText,
-                                        )
-                                    }
+                                val icon = if (action == SelectionBarAction.Seen) {
+                                    if (markUnread) Icons.Filled.Email else Icons.Filled.Drafts
+                                } else {
+                                    selectionDefaultIcon(action)
                                 }
-                                SelectionBarAction.Move -> selectionIcons.add {
-                                    IconButton(onClick = { moveSelected() }) {
-                                        Icon(
-                                            imageVector = Icons.Filled.DriveFileMove,
-                                            contentDescription = moveText,
-                                        )
-                                    }
-                                }
-                                SelectionBarAction.Delete -> selectionIcons.add {
-                                    IconButton(onClick = { deleteSelected() }) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Delete,
-                                            contentDescription = deletePolicyLabel(effectivePolicy),
-                                        )
-                                    }
-                                }
+                                BarActionControl(
+                                    title = label,
+                                    face = face,
+                                    defaultIcon = icon,
+                                    onClick = {
+                                        when (action) {
+                                            SelectionBarAction.SelectAll -> selectAllMessages()
+                                            SelectionBarAction.MarkDeleted -> {
+                                                val uids = selected.map { it.uid }
+                                                val hits = selectedHits.map { it.mailbox to it.uid }
+                                                val entire = allMailbox
+                                                enqueueModel {
+                                                    val trash = readKnownTrash()
+                                                    applyDeletePolicy(DeletePolicy.MarkDeleted, uids, entire, trash, hits)
+                                                }
+                                            }
+                                            SelectionBarAction.MoveToTrash -> {
+                                                val uids = selected.map { it.uid }
+                                                val hits = selectedHits.map { it.mailbox to it.uid }
+                                                val entire = allMailbox
+                                                enqueueModel {
+                                                    val trash = readKnownTrash()
+                                                    applyDeletePolicy(DeletePolicy.MoveToTrash, uids, entire, trash, hits)
+                                                }
+                                            }
+                                            SelectionBarAction.DeletePermanently -> {
+                                                val uids = selected.map { it.uid }
+                                                val hits = selectedHits.map { it.mailbox to it.uid }
+                                                val entire = allMailbox
+                                                enqueueModel {
+                                                    val trash = readKnownTrash()
+                                                    if (account.askBeforeExpunge) {
+                                                        pendingPermanent = PendingDelete(
+                                                            uids,
+                                                            entire,
+                                                            fromSwipe = false,
+                                                            hits = hits,
+                                                            policy = DeletePolicy.DeletePermanently,
+                                                        )
+                                                    } else {
+                                                        applyDeletePolicy(DeletePolicy.DeletePermanently, uids, entire, trash, hits)
+                                                    }
+                                                }
+                                            }
+                                            SelectionBarAction.MarkAnswered -> applySelectionFlags(setOf("\\Answered"), emptySet())
+                                            SelectionBarAction.MarkUnanswered -> applySelectionFlags(emptySet(), setOf("\\Answered"))
+                                            SelectionBarAction.Undelete -> applySelectionFlags(emptySet(), setOf("\\Deleted"))
+                                            SelectionBarAction.Bounce -> onCompose(model.bounceSeed(selected.map { it.uid }))
+                                            SelectionBarAction.ForwardStyle -> {
+                                                val oneUid = selected.single().uid
+                                                onCompose(
+                                                    ComposeSeed(
+                                                        ComposeKind.Forward,
+                                                        mailbox,
+                                                        listOf(oneUid),
+                                                        model.listedEpoch(mailbox),
+                                                        forwardAsAttachment = !account.forwardAsAttachment,
+                                                    ),
+                                                )
+                                            }
+                                            SelectionBarAction.ClearSelection -> clearSelection()
+                                            SelectionBarAction.Seen -> toggleSeen()
+                                            SelectionBarAction.Flag -> toggleFlag()
+                                            SelectionBarAction.Move -> moveSelected()
+                                            SelectionBarAction.Delete -> deleteSelected()
+                                        }
+                                    },
+                                    enabled = enabled,
+                                )
                             }
                         }
                         ToolbarIconRows(
@@ -3225,15 +3327,6 @@ private fun MessageIndexLoaded(
                         DebugStatusIcon(debugStatus)
                         val barLayout = org.dlang.liveimap.ui.toolbar.ToolbarStore.indexBar()
 
-    @Composable
-    fun IndexSortMenu() {
-                        ObscuredTouchFilter()
-                        val fieldKeys = menuKeys.filter { key ->
-                            key != SortKey.ThreadReferences && key != SortKey.ThreadOrderedSubject
-                        }
-                        val threadKeys = menuKeys.filter { key ->
-                            key == SortKey.ThreadReferences || key == SortKey.ThreadOrderedSubject
-                        }
                         val chooseSort: (SortKey) -> Unit = { key ->
                             menuOpen = false
                             enqueueModel {
@@ -3249,7 +3342,7 @@ private fun MessageIndexLoaded(
                                 model.applyView(next)
                                 seedExpandedFromStyle()
                                 pull()
-                            
+
                                 if (model.rows.isNotEmpty()) scrollToStart()
                             }
                         }
@@ -3267,217 +3360,210 @@ private fun MessageIndexLoaded(
                                 model.applyView(next)
                                 seedExpandedFromStyle()
                                 pull()
-                            
+
                                 if (model.rows.isNotEmpty()) scrollToStart()
                             }
                         }
-                        DirectionMenuChoice(
-                            label = S("Newest"),
-                            selected = view.newestFirst,
-                            onClick = { chooseDirection(true) },
-                        )
-                        DirectionMenuChoice(
-                            label = S("Oldest"),
-                            selected = !view.newestFirst,
-                            onClick = { chooseDirection(false) },
-                        )
-                        fieldKeys.forEach { key ->
-                            SortMenuChoice(
-                                key = key,
-                                selected = key == view.key,
-                                enabled = sortKeyAdvertised(
+                        fun sortKey(action: IndexBarAction): SortKey? = when (action) {
+                            IndexBarAction.Arrival -> SortKey.Arrival
+                            IndexBarAction.Date -> SortKey.Date
+                            IndexBarAction.From -> SortKey.From
+                            IndexBarAction.Subject -> SortKey.Subject
+                            IndexBarAction.To -> SortKey.To
+                            IndexBarAction.Cc -> SortKey.Cc
+                            IndexBarAction.Size -> SortKey.Size
+                            IndexBarAction.Thread -> SortKey.ThreadReferences
+                            IndexBarAction.OrderedSubject -> SortKey.ThreadOrderedSubject
+                            else -> null
+                        }
+                        fun indexShown(action: IndexBarAction): Boolean = when (action) {
+                            IndexBarAction.OpenAt -> account.openAtInIndexMenu
+                            else -> true
+                        }
+                        fun indexEnabled(action: IndexBarAction): Boolean {
+                            val key = sortKey(action)
+                            if (key != null) {
+                                return sortKeyAdvertised(
                                     session.featureCaps,
                                     key,
                                     slowerClientSort(account),
                                     slowerClientThread(account),
-                                ),
-                                onClick = { chooseSort(key) },
-                            )
+                                )
+                            }
+                            return when (action) {
+                                IndexBarAction.Expunge -> uidPlusNow
+                                else -> true
+                            }
                         }
-                        HorizontalDivider()
-                        threadKeys.forEach { key ->
-                            SortMenuChoice(
-                                key = key,
-                                selected = key == view.key,
-                                enabled = sortKeyAdvertised(
-                                    session.featureCaps,
-                                    key,
-                                    slowerClientSort(account),
-                                    slowerClientThread(account),
-                                ),
-                                onClick = { chooseSort(key) },
-                            )
-                        }
-                        if (account.openAtInIndexMenu) {
-                            val openAtLabel = S("Open this folder at…", name = "label_open_at")
-                            HelpDropdownMenuItem(
-                                label = openAtLabel,
-                                help = S("Chooses where the index opens."),
-                                page = "messages.html",
-                                text = { Text(openAtLabel) },
-                                onClick = {
+                        fun runIndex(action: IndexBarAction) {
+                            val key = sortKey(action)
+                            when {
+                                action == IndexBarAction.Newest -> chooseDirection(true)
+                                action == IndexBarAction.Oldest -> chooseDirection(false)
+                                key != null -> chooseSort(key)
+                                action == IndexBarAction.OpenAt -> {
                                     menuOpen = false
                                     openAt = true
-                                },
-                            )
-                        }
-                        HorizontalDivider()
-                        val expungeLabel = S("Expunge…")
-                        HelpDropdownMenuItem(
-                            label = expungeLabel,
-                            help = S("Removes messages marked deleted."),
-                            page = "messages.html",
-                            text = {
-                                Column {
-                                    Text(expungeLabel)
-                                    if (!uidPlusNow) {
-                                        Text(
-                                            text = S("UIDPLUS is not advertised."),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
                                 }
-                            },
-                            enabled = uidPlusNow,
-                            onClick = {
-                                if (!uidPlusNow) return@HelpDropdownMenuItem
-                                menuOpen = false
-                                if (account.askBeforeExpunge) {
-                                    pendingExpungeUids = null
-                                    confirmExpunge = true
-                                } else {
-                                    enqueueModel {
-
-                                        model.expunge()
-                                        pull()
-                                    
-                                    }
-                                }
-                            },
-                        )
-                        val selectAllLabel = S("Select all")
-                        HelpDropdownMenuItem(
-                            label = selectAllLabel,
-                            help = S("Selects every message in the list."),
-                            page = "messages.html",
-                            text = { Text(selectAllLabel) },
-                            onClick = {
-                                menuOpen = false
-                                selectAllMessages()
-                            },
-                        )
-                        val folderInfoLabel = S("Folder info")
-                        HelpDropdownMenuItem(
-                            label = folderInfoLabel,
-                            help = S("Shows this folder's counts."),
-                            page = "messages.html",
-                            text = { Text(folderInfoLabel) },
-                            onClick = {
-                                menuOpen = false
-                                enqueueModel {
-                                    val info = try {
-                                        model.shownInfo() // F123
-                                    } catch (error: CancellationException) {
-                                        throw error
-                                    } catch (error: MailFailure) {
-                                        postSnack(error.text)
-                                        return@enqueueModel
-                                    }
-                                    folderInfo = info
-                                }
-                            },
-                        )
-                        val jumpLabel = S("Jump to number…")
-                        HelpDropdownMenuItem(
-                            label = jumpLabel,
-                            help = S("Jumps to a message number."),
-                            page = "messages.html",
-                            text = { Text(jumpLabel) },
-                            onClick = {
-                                menuOpen = false
-                                jumpText = ""
-                                jumpOpen = true
-                            },
-                        )
-                        val nextUnread = S("Next unread")
-                        HelpDropdownMenuItem(
-                            label = nextUnread,
-                            help = S("Opens the next unread message."),
-                            page = "messages.html",
-                            text = { Text(nextUnread) },
-                            onClick = {
-                                menuOpen = false
-                                enqueueModel {
-                                    var moved = false
-                                    var snackNone = false
-                                    var askName: String? = null
-                                    try {
-
-                                        val landed = model.nextUnread()
-                                        pull()
-                                        if (landed) {
-                                            moved = true
-                                        } else if (model.notice == null) {
-                                            val name = nextUnseenFolder(
-                                                mailbox,
-                                                folderList.unseenFolderOrder(),
-                                            )
-                                            if (name == null) snackNone = true else askName = name
+                                action == IndexBarAction.Expunge -> {
+                                    if (!uidPlusNow) return
+                                    menuOpen = false
+                                    if (account.askBeforeExpunge) {
+                                        pendingExpungeUids = null
+                                        confirmExpunge = true
+                                    } else {
+                                        enqueueModel {
+                                            model.expunge()
+                                            pull()
                                         }
-                                    
-                                    } catch (error: CancellationException) {
-                                        throw error
-                                    } catch (error: MailFailure) {
-                                        postSnack(error.text)
-                                        return@enqueueModel
-                                    }
-                                    if (moved) scrollToStart()
-                                    else if (snackNone) {
-                                        postSnack(S(appContext, "No unread messages"))
-                                    } else if (askName != null) {
-                                        nextFolderTarget = askName
                                     }
                                 }
-                            },
-                        )
-                        val markAllRead = S("Mark all read")
-                        HelpDropdownMenuItem(
-                            label = markAllRead,
-                            help = S("Marks the messages in this folder read."),
-                            page = "messages.html",
-                            text = { Text(markAllRead) },
-                            onClick = {
-                                menuOpen = false
-                                confirmMarkAllRead = true
-                            },
-                        )
+                                action == IndexBarAction.SelectAll -> {
+                                    menuOpen = false
+                                    selectAllMessages()
+                                }
+                                action == IndexBarAction.FolderInfo -> {
+                                    menuOpen = false
+                                    enqueueModel {
+                                        val info = try {
+                                            model.shownInfo() // F123
+                                        } catch (error: CancellationException) {
+                                            throw error
+                                        } catch (error: MailFailure) {
+                                            postSnack(error.text)
+                                            return@enqueueModel
+                                        }
+                                        folderInfo = info
+                                    }
+                                }
+                                action == IndexBarAction.Jump -> {
+                                    menuOpen = false
+                                    jumpText = ""
+                                    jumpOpen = true
+                                }
+                                action == IndexBarAction.NextUnread -> {
+                                    menuOpen = false
+                                    enqueueModel {
+                                        var moved = false
+                                        var snackNone = false
+                                        var askName: String? = null
+                                        try {
+                                            val landed = model.nextUnread()
+                                            pull()
+                                            if (landed) {
+                                                moved = true
+                                            } else if (model.notice == null) {
+                                                val name = nextUnseenFolder(
+                                                    mailbox,
+                                                    folderList.unseenFolderOrder(),
+                                                )
+                                                if (name == null) snackNone = true else askName = name
+                                            }
+                                        } catch (error: CancellationException) {
+                                            throw error
+                                        } catch (error: MailFailure) {
+                                            postSnack(error.text)
+                                            return@enqueueModel
+                                        }
+                                        if (moved) scrollToStart()
+                                        else if (snackNone) {
+                                            postSnack(S(appContext, "No unread messages"))
+                                        } else if (askName != null) {
+                                            nextFolderTarget = askName
+                                        }
+                                    }
+                                }
+                                action == IndexBarAction.MarkAllRead -> {
+                                    menuOpen = false
+                                    confirmMarkAllRead = true
+                                }
+                                action == IndexBarAction.Refresh -> {
+                                    menuOpen = false
+                                    refreshIndex()
+                                }
+                                action == IndexBarAction.Search -> {
+                                    menuOpen = false
+                                    searchFieldOpen = false
+                                    searchVisible = true
+                                }
+                                action == IndexBarAction.Filter -> {
+                                    menuOpen = false
+                                    filterOpen = true
+                                }
+                            }
+                        }
+    @Composable
+    fun IndexSortMenu() {
+                        ObscuredTouchFilter()
                         for (entry in indexMenuTail(barLayout)) {
                             when (entry) {
                                 IndexMenuEntry.Divider -> HorizontalDivider()
                                 is IndexMenuEntry.Action -> {
-                                    val title = S(indexBarActionRes(entry.action))
-                                    HelpDropdownMenuItem(
-                                        label = title,
-                                        help = when (entry.action) {
-                                                IndexBarAction.Refresh -> S("Reloads this folder.")
-                                                IndexBarAction.Search -> S("Opens search.")
-                                                IndexBarAction.Filter -> S("Opens the filter choices.")
-                                            },
-                                        page = "messages.html",
-                                        text = { Text(title) },
-                                        onClick = {
-                                            menuOpen = false
-                                            when (entry.action) {
-                                                IndexBarAction.Refresh -> refreshIndex()
-                                                IndexBarAction.Search -> {
-                                                    searchFieldOpen = false
-                                                    searchVisible = true
-                                                }
-                                                IndexBarAction.Filter -> filterOpen = true
-                                            }
-                                        },
-                                    )
+                                    val action = entry.action
+                                    if (!indexShown(action)) continue
+                                    val key = sortKey(action)
+                                    when {
+                                        action == IndexBarAction.Newest -> DirectionMenuChoice(
+                                            label = S("Newest"),
+                                            selected = view.newestFirst,
+                                            onClick = { chooseDirection(true) },
+                                        )
+                                        action == IndexBarAction.Oldest -> DirectionMenuChoice(
+                                            label = S("Oldest"),
+                                            selected = !view.newestFirst,
+                                            onClick = { chooseDirection(false) },
+                                        )
+                                        key != null -> SortMenuChoice(
+                                            key = key,
+                                            selected = key == view.key,
+                                            enabled = indexEnabled(action),
+                                            onClick = { chooseSort(key) },
+                                            label = if (action == IndexBarAction.OrderedSubject) S("Ordered subject") else null,
+                                        )
+                                        action == IndexBarAction.OpenAt -> {
+                                            val openAtLabel = S("Open this folder at…", name = "label_open_at")
+                                            HelpDropdownMenuItem(
+                                                label = openAtLabel,
+                                                help = S("Chooses where the index opens."),
+                                                page = "messages.html",
+                                                text = { Text(openAtLabel) },
+                                                onClick = { runIndex(action) },
+                                            )
+                                        }
+                                        action == IndexBarAction.Expunge -> {
+                                            val expungeLabel = S("Expunge…")
+                                            HelpDropdownMenuItem(
+                                                label = expungeLabel,
+                                                help = S("Removes messages marked deleted."),
+                                                page = "messages.html",
+                                                text = {
+                                                    Column {
+                                                        Text(expungeLabel)
+                                                        if (!uidPlusNow) {
+                                                            Text(
+                                                                text = S("UIDPLUS is not advertised."),
+                                                                style = MaterialTheme.typography.bodySmall,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            )
+                                                        }
+                                                    }
+                                                },
+                                                enabled = uidPlusNow,
+                                                onClick = { runIndex(action) },
+                                            )
+                                        }
+                                        else -> {
+                                            val title = indexActionTitle(action)
+                                            HelpDropdownMenuItem(
+                                                label = title,
+                                                help = indexActionHelp(action),
+                                                page = "messages.html",
+                                                text = { Text(title) },
+                                                enabled = indexEnabled(action),
+                                                onClick = { runIndex(action) },
+                                            )
+                                        }
+                                    }
                                 }
                                 IndexMenuEntry.Customize -> {
                                     val title = S("Customize toolbar…")
@@ -3498,66 +3584,34 @@ private fun MessageIndexLoaded(
 
                         if (!connected) {
                             if (IndexBarAction.Refresh in barLayout.toolbar) {
-                                HelpIconButton(
-                                    label = S("Refresh"),
+                                val face = barLayout.faces[IndexBarAction.Refresh] ?: ButtonFace()
+                                BarActionControl(
+                                    title = S("Refresh"),
+                                    face = face,
+                                    defaultIcon = indexDefaultIcon(IndexBarAction.Refresh),
+                                    onClick = { refreshIndex() },
                                     help = S("Loads this folder again."),
                                     page = "messages.html#refresh",
-                                    onClick = { refreshIndex() },
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Refresh,
-                                        contentDescription = S("Refresh"),
-                                    )
-                                }
+                                )
                             }
                             SideEffect { iconRows = 1 }
                         }
                         if (connected) {
                         val indexIcons = ArrayList<@Composable () -> Unit>(barLayout.toolbar.size)
                         for (action in barLayout.toolbar) {
-                            when (action) {
-                                IndexBarAction.Refresh -> indexIcons.add {
-                                    HelpIconButton(
-                                        label = S("Refresh"),
-                                        help = S("Loads this folder again."),
-                                        page = "messages.html#refresh",
-                                        onClick = { refreshIndex() },
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Refresh,
-                                            contentDescription = S("Refresh"),
-                                        )
-                                    }
-                                }
-                                IndexBarAction.Search -> indexIcons.add {
-                                    HelpIconButton(
-                                        label = S("Search"),
-                                        help = S("Searches this folder. Subject is the usual field."),
-                                        page = "messages.html#search",
-                                        onClick = {
-                                            searchFieldOpen = false
-                                            searchVisible = true
-                                        },
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Search,
-                                            contentDescription = S("Search"),
-                                        )
-                                    }
-                                }
-                                IndexBarAction.Filter -> indexIcons.add {
+                            if (!indexShown(action)) continue
+                            val face = barLayout.faces[action] ?: ButtonFace()
+                            if (action == IndexBarAction.Filter) {
+                                indexIcons.add {
                                     Box {
-                                        HelpIconButton(
-                                            label = S("Filter"),
+                                        BarActionControl(
+                                            title = S("Filter"),
+                                            face = face,
+                                            defaultIcon = indexDefaultIcon(action),
+                                            onClick = { filterOpen = true },
                                             help = S("Shows one kind of message."),
                                             page = "messages.html#filter",
-                                            onClick = { filterOpen = true },
-                                        ) {
-                                            Icon(
-                                                imageVector = filterImage,
-                                                contentDescription = S("Filter"),
-                                            )
-                                        }
+                                        )
                                         IndexFilterMenu(
                                             expanded = filterOpen,
                                             filterActive = filterActive,
@@ -3573,6 +3627,29 @@ private fun MessageIndexLoaded(
                                             onCriterion = { kind, label -> runCriterion(kind, "", label) },
                                         )
                                     }
+                                }
+                            } else {
+                                indexIcons.add {
+                                    val title = indexActionTitle(action)
+                                    val help = when (action) {
+                                        IndexBarAction.Refresh -> S("Loads this folder again.")
+                                        IndexBarAction.Search -> S("Searches this folder. Subject is the usual field.")
+                                        else -> null
+                                    }
+                                    val page = when (action) {
+                                        IndexBarAction.Refresh -> "messages.html#refresh"
+                                        IndexBarAction.Search -> "messages.html#search"
+                                        else -> null
+                                    }
+                                    BarActionControl(
+                                        title = title,
+                                        face = face,
+                                        defaultIcon = indexDefaultIcon(action),
+                                        onClick = { runIndex(action) },
+                                        enabled = indexEnabled(action),
+                                        help = help,
+                                        page = page,
+                                    )
                                 }
                             }
                         }
@@ -3945,7 +4022,8 @@ private fun IndexMessageRow(
     val haptic = LocalHapticFeedback.current
     var crossed by remember { mutableStateOf(false) }
     val dragOffset = runCatching { dismissState.requireOffset() }.getOrDefault(0f)
-    val crossedNow = swipeReached(dragOffset, width.toFloat())
+    val dragBinding = swipeBindingForOffset(dragOffset, leftToRight, account.swipeTrailing, account.swipeLeading)
+    val crossedNow = dragBinding != null && dragBinding.action != SwipeAction.None && swipeReached(dragOffset, width.toFloat())
     SideEffect {
         if (crossedNow) {
             if (!crossed) {
@@ -3976,11 +4054,13 @@ private fun IndexMessageRow(
             .onSizeChanged { width = it.width }
             .fillMaxWidth(),
     ) {
+        val startSide = if (leftToRight) account.swipeLeading else account.swipeTrailing
+        val endSide = if (leftToRight) account.swipeTrailing else account.swipeLeading
         SwipeToDismissBox(
             state = dismissState,
-            enableDismissFromStartToEnd = !multiSelect,
-            enableDismissFromEndToStart = !multiSelect,
-            gesturesEnabled = !multiSelect,
+            enableDismissFromStartToEnd = swipeSideEnabled(startSide, multiSelect),
+            enableDismissFromEndToStart = swipeSideEnabled(endSide, multiSelect),
+            gesturesEnabled = swipeSideEnabled(startSide, multiSelect) || swipeSideEnabled(endSide, multiSelect),
             backgroundContent = {
                 val offset = runCatching { dismissState.requireOffset() }.getOrDefault(0f)
                 val binding = swipeBindingForOffset(
@@ -3989,7 +4069,7 @@ private fun IndexMessageRow(
                     trailing = account.swipeTrailing,
                     leading = account.swipeLeading,
                 )
-                if (binding != null) {
+                if (binding != null && binding.action != SwipeAction.None) {
                     val visual = swipeVisual(binding.action)
                     val tint = if (binding.action == SwipeAction.Delete) {
                         MaterialTheme.colorScheme.onErrorContainer
@@ -4276,6 +4356,7 @@ private fun startRuleName(rule: StartRule): String = stringResource(
 
 @Composable
 private fun swipeActionName(action: SwipeAction): String = when (action) {
+        SwipeAction.None -> S("No action")
         SwipeAction.Delete -> S("Delete")
         SwipeAction.Move -> S("Move")
         SwipeAction.Reply -> S("Reply")
@@ -4363,10 +4444,11 @@ private fun SortMenuChoice(
     selected: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
+    label: String? = null,
 ) {
-    val label = sortShortLabel(key)
-    val disabledLabel = S("%1\$s Not advertised", label)
-    val shown = if (enabled) label else disabledLabel
+    val labelText = label ?: sortShortLabel(key)
+    val disabledLabel = S("%1\$s Not advertised", labelText)
+    val shown = if (enabled) labelText else disabledLabel
     HelpDropdownMenuItem(
         label = shown,
         help = S("Sorts by this field."),

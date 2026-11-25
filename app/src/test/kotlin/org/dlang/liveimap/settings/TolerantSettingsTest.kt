@@ -50,13 +50,21 @@ class TolerantSettingsTest {
 
     @Test
     fun storedToolbarsMergeWithNewActions() {
-        val layout = parseIndexBar("T:Search|O:Refresh|H:")
+        val layout = parseIndexBar("T:Search|O:Refresh,Filter|H:")
         val all = layout.toolbar + layout.overflow + layout.hidden
         assertEquals(IndexBarAction.entries.toSet(), all.toSet())
         assertEquals(all.size, all.toSet().size)
-        assertEquals(listOf(IndexBarAction.Search), layout.toolbar.take(1))
+        assertEquals(listOf(IndexBarAction.Search), layout.toolbar)
+        val refreshAt = layout.overflow.indexOf(IndexBarAction.Refresh)
+        assertTrue(refreshAt > 0)
+        val inserted = org.dlang.liveimap.ui.toolbar.defaultIndexBar().overflow.filter {
+            it != IndexBarAction.Refresh && it != IndexBarAction.Filter
+        }
+        assertEquals(inserted, layout.overflow.take(refreshAt))
+        assertEquals(listOf(IndexBarAction.Refresh, IndexBarAction.Filter), layout.overflow.drop(refreshAt))
         val withUnknown = parseIndexBar("T:Search,FutureAction,Search|O:|H:")
         assertEquals(IndexBarAction.Search, withUnknown.toolbar.first())
         assertEquals(1, withUnknown.toolbar.count { it == IndexBarAction.Search })
+        assertFalse(withUnknown.toolbar.contains(IndexBarAction.Refresh))
     }
 }

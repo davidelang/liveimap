@@ -20,10 +20,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.Box
 import org.dlang.liveimap.settings.ToolbarRevision
 import org.dlang.liveimap.ui.LocalScreenAccounts
 import org.dlang.liveimap.ui.TextButton
@@ -179,6 +183,8 @@ fun ToolbarEditorScreen(screen: ToolbarScreen, scrollState: ScrollState) {
         ToolbarScreen.Index -> SectionEditor(
             rowsIn = { section -> loaded.indexBar.actionsIn(section) },
             labelRes = ::indexBarActionRes,
+            faceOf = { loaded.indexBar.faces[it] ?: ButtonFace() },
+            onFace = { action, face -> holder.persistIndex(indexFace(ToolbarStore.record.indexBar, action, face)) },
             onMoveBy = { action, delta ->
                 val current = ToolbarStore.record.indexBar
                 holder.persistIndex(moveIndexActionBy(current, action, delta))
@@ -206,6 +212,8 @@ fun ToolbarEditorScreen(screen: ToolbarScreen, scrollState: ScrollState) {
         ToolbarScreen.Selection -> SectionEditor(
             rowsIn = { section -> loaded.selectionBar.actionsIn(section) },
             labelRes = ::selectionBarActionRes,
+            faceOf = { loaded.selectionBar.faces[it] ?: ButtonFace() },
+            onFace = { action, face -> holder.persistSelection(selectionFace(ToolbarStore.record.selectionBar, action, face)) },
             onMoveBy = { action, delta ->
                 val current = ToolbarStore.record.selectionBar
                 holder.persistSelection(moveSelectionActionBy(current, action, delta))
@@ -233,6 +241,8 @@ fun ToolbarEditorScreen(screen: ToolbarScreen, scrollState: ScrollState) {
         ToolbarScreen.Folders -> SectionEditor(
             rowsIn = { section -> loaded.folderBar.actionsIn(section) },
             labelRes = ::folderBarActionRes,
+            faceOf = { loaded.folderBar.faces[it] ?: ButtonFace() },
+            onFace = { action, face -> holder.persistFolder(folderFace(ToolbarStore.record.folderBar, action, face)) },
             onMoveBy = { action, delta ->
                 val current = ToolbarStore.record.folderBar
                 holder.persistFolder(moveFolderActionBy(current, action, delta))
@@ -260,6 +270,8 @@ fun ToolbarEditorScreen(screen: ToolbarScreen, scrollState: ScrollState) {
         ToolbarScreen.Reader -> SectionEditor(
             rowsIn = { section -> effectiveReaderToolbar().actionsIn(section) },
             labelRes = ::readerToolbarActionRes,
+            faceOf = { effectiveReaderToolbar().faces[it] ?: ButtonFace() },
+            onFace = { action, face -> holder.persistReader(readerFace(effectiveReaderToolbar(), action, face)) },
             onMoveBy = { action, delta ->
                 val current = effectiveReaderToolbar()
                 holder.persistReader(moveReaderActionBy(current, action, delta))
@@ -287,6 +299,8 @@ fun ToolbarEditorScreen(screen: ToolbarScreen, scrollState: ScrollState) {
         ToolbarScreen.Compose -> SectionEditor(
             rowsIn = { section -> loaded.composeBar.actionsIn(section) },
             labelRes = ::composeBarActionRes,
+            faceOf = { loaded.composeBar.faces[it] ?: ButtonFace() },
+            onFace = { action, face -> holder.persistCompose(composeFace(ToolbarStore.record.composeBar, action, face)) },
             onMoveBy = { action, delta ->
                 val current = ToolbarStore.record.composeBar
                 holder.persistCompose(moveComposeActionBy(current, action, delta))
@@ -349,6 +363,8 @@ private sealed interface EditorLine<out A> {
 private fun <A : Enum<A>> SectionEditor(
     rowsIn: (BarSection) -> List<A>,
     labelRes: (A) -> Phrase,
+    faceOf: (A) -> ButtonFace,
+    onFace: (A, ButtonFace) -> Unit,
     onMoveBy: (A, Int) -> Unit,
     onMoveTo: (A, BarSection) -> Unit,
     onDrag: (Int, Int) -> Unit,
@@ -419,6 +435,8 @@ private fun <A : Enum<A>> SectionEditor(
                                 section = line.section,
                                 index = line.index,
                                 count = line.count,
+                                face = faceOf(line.action),
+                                onFace = { face -> onFace(line.action, face) },
                                 onMoveBy = { delta -> onMoveBy(line.action, delta) },
                                 onMoveTo = { target -> onMoveTo(line.action, target) },
                             )
@@ -464,6 +482,8 @@ private fun ReorderableListItemScope.ToolbarEditorRow(
     section: BarSection,
     index: Int,
     count: Int,
+    face: ButtonFace,
+    onFace: (ButtonFace) -> Unit,
     onMoveBy: (Int) -> Unit,
     onMoveTo: (BarSection) -> Unit,
 ) {
@@ -543,6 +563,47 @@ private fun ReorderableListItemScope.ToolbarEditorRow(
                 }
             }
         }
+        OutlinedTextField(
+            value = face.text,
+            onValueChange = { onFace(face.copy(text = it)) },
+            label = { Text(S("Button text")) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        var iconMenu by androidx.compose.runtime.mutableStateOf(false)
+        val iconLabel = when {
+            face.icon == TEXT_ONLY_ICON -> S("Text only")
+            toolbarIcon(face.icon) == null -> S("Default")
+            else -> toolbarIconTitle(face.icon)
+        }
+        Box {
+            TextButton(onClick = { iconMenu = true }) { Text(iconLabel) }
+            DropdownMenu(expanded = iconMenu, onDismissRequest = { iconMenu = false }) {
+                DropdownMenuItem(
+                    text = { Text(S("Default")) },
+                    onClick = {
+                        iconMenu = false
+                        onFace(face.copy(icon = ""))
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(S("Text only")) },
+                    onClick = {
+                        iconMenu = false
+                        onFace(face.copy(icon = TEXT_ONLY_ICON))
+                    },
+                )
+                for (token in toolbarIconOrder) {
+                    DropdownMenuItem(
+                        text = { Text(toolbarIconTitle(token)) },
+                        onClick = {
+                            iconMenu = false
+                            onFace(face.copy(icon = token))
+                        },
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -579,13 +640,69 @@ private fun <A> movedToSentence(
     S(context, sectionTitleRes(section)),
 )
 
+@Composable
+private fun toolbarIconTitle(token: String): String = when (token) {
+    "refresh" -> S("Refresh")
+    "search" -> S("Search")
+    "filter" -> S("Filter")
+    "email" -> S("Mail")
+    "drafts" -> S("Read")
+    "flag" -> S("Flag")
+    "drive_file_move" -> S("Move")
+    "delete" -> S("Delete")
+    "unfold_less" -> S("Collapse")
+    "save" -> S("Save")
+    "restart_alt" -> S("Reset")
+    "reply" -> S("Reply")
+    "reply_all" -> S("Reply all")
+    "forward" -> S("Forward")
+    "move" -> S("Move")
+    "spam" -> S("Spam")
+    "redo" -> S("Bounce")
+    "code" -> S("Headers")
+    "send" -> S("Send")
+    "sort" -> S("Sort")
+    "image" -> S("Image")
+    "arrow_back" -> S("Back")
+    "more" -> S("More")
+    else -> S("Default")
+}
+
 private fun indexBarActionRes(action: IndexBarAction): Phrase = when (action) {
+    IndexBarAction.Newest -> phrase("Newest")
+    IndexBarAction.Oldest -> phrase("Oldest")
+    IndexBarAction.Arrival -> phrase("Arrival")
+    IndexBarAction.Date -> phrase("Date")
+    IndexBarAction.From -> phrase("From")
+    IndexBarAction.Subject -> phrase("Subject")
+    IndexBarAction.To -> phrase("To")
+    IndexBarAction.Cc -> phrase("Cc")
+    IndexBarAction.Size -> phrase("Size")
+    IndexBarAction.Thread -> phrase("Thread")
+    IndexBarAction.OrderedSubject -> phrase("Ordered subject")
+    IndexBarAction.OpenAt -> phrase("Open this folder at…", name = "label_open_at")
+    IndexBarAction.Expunge -> phrase("Expunge…")
+    IndexBarAction.SelectAll -> phrase("Select all")
+    IndexBarAction.FolderInfo -> phrase("Folder info")
+    IndexBarAction.Jump -> phrase("Jump to number…")
+    IndexBarAction.NextUnread -> phrase("Next unread")
+    IndexBarAction.MarkAllRead -> phrase("Mark all read")
     IndexBarAction.Refresh -> phrase("Refresh")
     IndexBarAction.Search -> phrase("Search")
     IndexBarAction.Filter -> phrase("Filter")
 }
 
 private fun selectionBarActionRes(action: SelectionBarAction): Phrase = when (action) {
+    SelectionBarAction.SelectAll -> phrase("Select all")
+    SelectionBarAction.MarkDeleted -> phrase("Mark as deleted")
+    SelectionBarAction.MoveToTrash -> phrase("Move to Trash")
+    SelectionBarAction.DeletePermanently -> phrase("Delete permanently")
+    SelectionBarAction.MarkAnswered -> phrase("Mark answered")
+    SelectionBarAction.MarkUnanswered -> phrase("Mark unanswered")
+    SelectionBarAction.Undelete -> phrase("Undelete")
+    SelectionBarAction.Bounce -> phrase("Bounce")
+    SelectionBarAction.ForwardStyle -> phrase("Forward style")
+    SelectionBarAction.ClearSelection -> phrase("Clear selection")
     SelectionBarAction.Seen -> phrase("Mark read", name = "toolbar_mark_read")
     SelectionBarAction.Flag -> phrase("Flag")
     SelectionBarAction.Move -> phrase("Move", name = "index_move")
@@ -597,9 +714,13 @@ private fun folderBarActionRes(action: FolderBarAction): Phrase = when (action) 
     FolderBarAction.CollapseAll -> phrase("Collapse all")
     FolderBarAction.SaveDefault -> phrase("Save as default view")
     FolderBarAction.ResetDefault -> phrase("Reset to default view")
+    FolderBarAction.Unsent -> phrase("Unsent")
 }
 
 private fun readerToolbarActionRes(action: ReaderToolbarAction): Phrase = when (action) {
+    ReaderToolbarAction.MarkDeleted -> phrase("Mark as deleted")
+    ReaderToolbarAction.MoveToTrash -> phrase("Move to Trash")
+    ReaderToolbarAction.DeletePermanently -> phrase("Delete permanently")
     ReaderToolbarAction.Refresh -> phrase("Refresh")
     ReaderToolbarAction.Reply -> phrase("Reply")
     ReaderToolbarAction.ReplyAll -> phrase("Reply all")
@@ -609,6 +730,15 @@ private fun readerToolbarActionRes(action: ReaderToolbarAction): Phrase = when (
     ReaderToolbarAction.Spam -> phrase("Spam")
     ReaderToolbarAction.Bounce -> phrase("Bounce")
     ReaderToolbarAction.Headers -> phrase("All headers")
+    ReaderToolbarAction.Save -> phrase("Save")
+    ReaderToolbarAction.TakeAddress -> phrase("Take address")
+    ReaderToolbarAction.FilterLike -> phrase("Filter messages like this…")
+    ReaderToolbarAction.OriginalColors -> phrase("Original colors")
+    ReaderToolbarAction.SenderImages -> phrase("Sender images")
+    ReaderToolbarAction.ListImages -> phrase("List images")
+    ReaderToolbarAction.ForwardStyle -> phrase("Forward style")
+    ReaderToolbarAction.BodyHeaders -> phrase("Headers")
+    ReaderToolbarAction.Raw -> phrase("Raw source")
 }
 
 private fun composeBarActionRes(action: ComposeBarAction): Phrase = when (action) {

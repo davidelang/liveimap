@@ -28,4 +28,4 @@ Delete follows the Deleting group: mark deleted, confirm before expunge, auto-ex
 
 ## More
 
-More holds Refresh, Save, Take address, and Customize toolbar. Save copies the message to another folder and leaves the original where it is.
+More holds Refresh, Save, Take address, and Customize toolbar. Those overflow commands can sit on the toolbar. Save copies the message to another folder and leaves the original where it is.

@@ -5033,6 +5033,7 @@ internal fun pinercStartDefaultName(value: PinercStartDefault): String = stringR
 
 @Composable
 internal fun swipeActionName(action: SwipeAction): String = when (action) {
+        SwipeAction.None -> S("No action")
         SwipeAction.Delete -> S("Delete")
         SwipeAction.Move -> S("Move")
         SwipeAction.Reply -> S("Reply")

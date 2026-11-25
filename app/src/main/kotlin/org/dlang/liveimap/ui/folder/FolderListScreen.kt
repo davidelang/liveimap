@@ -127,10 +127,13 @@ import org.dlang.liveimap.ui.DebugStatusIcon
 import org.dlang.liveimap.ui.compose.readCopies
 import org.dlang.liveimap.ui.mailBarInsets
 import org.dlang.liveimap.ui.mailScreenInsets
+import org.dlang.liveimap.ui.toolbar.BarActionControl
+import org.dlang.liveimap.ui.toolbar.ButtonFace
 import org.dlang.liveimap.ui.toolbar.FolderBarAction
 import org.dlang.liveimap.ui.toolbar.FolderMenuEntry
 import org.dlang.liveimap.ui.toolbar.ToolbarIconRows
 import org.dlang.liveimap.ui.toolbar.defaultFolderBar
+import org.dlang.liveimap.ui.toolbar.folderDefaultIcon
 import org.dlang.liveimap.ui.toolbar.folderMenu
 import org.dlang.liveimap.ui.toolbar.toolbarExpandedHeight
 
@@ -212,6 +215,7 @@ private fun folderBarLabel(action: FolderBarAction): String = when (action) {
     FolderBarAction.CollapseAll -> org.dlang.liveimap.i18n.literal.S("Collapse all")
     FolderBarAction.SaveDefault -> org.dlang.liveimap.i18n.literal.S("Save as default view")
     FolderBarAction.ResetDefault -> org.dlang.liveimap.i18n.literal.S("Reset to default view")
+    FolderBarAction.Unsent -> org.dlang.liveimap.i18n.literal.S("Unsent")
 }
 
 /** Create-account only after restore has finished and the list is still empty. */
@@ -680,44 +684,31 @@ private fun FolderListLoaded(
                         }
                         val folderIcons = ArrayList<@Composable () -> Unit>(folderBar.toolbar.size)
                         for (action in folderBar.toolbar) {
-                            when (action) {
-                                FolderBarAction.Refresh -> folderIcons.add {
-                                    HelpIconButton(
-                                        label = S("Refresh"),
-                                        help = S("Loads the folder list again."),
-                                        page = "folders.html#refresh",
-                                        onClick = refreshFolderList,
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Refresh,
-                                            contentDescription = S("Refresh"),
-                                        )
-                                    }
+                            if (action == FolderBarAction.Unsent && unsentCount <= 0) continue
+                            val face = folderBar.faces[action] ?: ButtonFace()
+                            folderIcons.add {
+                                val title = S(folderBarLabel(action))
+                                val help = when (action) {
+                                    FolderBarAction.Refresh -> S("Loads the folder list again.")
+                                    else -> null
                                 }
-                                FolderBarAction.CollapseAll -> folderIcons.add {
-                                    IconButton(onClick = { collapseAll() }) {
-                                        Icon(
-                                            imageVector = Icons.Filled.UnfoldLess,
-                                            contentDescription = S("Collapse all"),
-                                        )
-                                    }
-                                }
-                                FolderBarAction.SaveDefault -> folderIcons.add {
-                                    IconButton(onClick = { saveDefaultView() }) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Save,
-                                            contentDescription = S("Save as default view"),
-                                        )
-                                    }
-                                }
-                                FolderBarAction.ResetDefault -> folderIcons.add {
-                                    IconButton(onClick = { resetToDefaultView() }) {
-                                        Icon(
-                                            imageVector = Icons.Filled.RestartAlt,
-                                            contentDescription = S("Reset to default view"),
-                                        )
-                                    }
-                                }
+                                val page = if (action == FolderBarAction.Refresh) "folders.html#refresh" else null
+                                BarActionControl(
+                                    title = title,
+                                    face = face,
+                                    defaultIcon = folderDefaultIcon(action),
+                                    onClick = {
+                                        when (action) {
+                                            FolderBarAction.Refresh -> refreshFolderList()
+                                            FolderBarAction.CollapseAll -> collapseAll()
+                                            FolderBarAction.SaveDefault -> saveDefaultView()
+                                            FolderBarAction.ResetDefault -> resetToDefaultView()
+                                            FolderBarAction.Unsent -> onOpenUnsent()
+                                        }
+                                    },
+                                    help = help,
+                                    page = page,
+                                )
                             }
                         }
                         ToolbarIconRows(
@@ -753,6 +744,7 @@ private fun FolderListLoaded(
                                                         FolderBarAction.CollapseAll -> S("Collapses every expanded folder.")
                                                         FolderBarAction.SaveDefault -> S("Saves the current expansion as the default.")
                                                         FolderBarAction.ResetDefault -> S("Restores the saved default expansion.")
+                                                        FolderBarAction.Unsent -> S("Opens messages kept on this device.")
                                                     },
                                                 page = "folders.html",
                                                 text = { Text(title) },
@@ -763,20 +755,8 @@ private fun FolderListLoaded(
                                                         FolderBarAction.CollapseAll -> collapseAll()
                                                         FolderBarAction.SaveDefault -> saveDefaultView()
                                                         FolderBarAction.ResetDefault -> resetToDefaultView()
+                                                        FolderBarAction.Unsent -> onOpenUnsent()
                                                     }
-                                                },
-                                            )
-                                        }
-                                        FolderMenuEntry.Unsent -> {
-                                            val title = S("Unsent")
-                                            HelpDropdownMenuItem(
-                                                label = title,
-                                                help = S("Opens messages kept on this device."),
-                                                page = "folders.html",
-                                                text = { Text(title) },
-                                                onClick = {
-                                                    moreMenu = false
-                                                    onOpenUnsent()
                                                 },
                                             )
                                         }

@@ -30,7 +30,7 @@ Refresh loads this folder again.
 
 ## More
 
-When messages are selected, More holds the rest of the selection actions.
+When messages are selected, More holds the rest of the selection actions. Those overflow commands can sit on the toolbar.
 
 ## Compose
 

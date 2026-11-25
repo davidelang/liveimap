@@ -440,6 +440,7 @@ fun swipeBindingForOffset(
 }
 
 fun swipeVisual(action: SwipeAction): SwipeVisual = when (action) {
+    SwipeAction.None -> SwipeVisual("", "")
     SwipeAction.Delete -> SwipeVisual("errorContainer", "delete")
     SwipeAction.Move -> SwipeVisual("tertiaryContainer", "drive_file_move")
     SwipeAction.Reply -> SwipeVisual("primaryContainer", "reply")
@@ -460,8 +461,13 @@ fun indexSwipeBinding(
     leading: SwipeBinding,
 ): SwipeBinding? {
     if (multiSelect || !swipeReached(offsetPx, widthPx)) return null
-    return swipeBindingForOffset(offsetPx, leftToRight, trailing, leading)
+    val binding = swipeBindingForOffset(offsetPx, leftToRight, trailing, leading) ?: return null
+    if (binding.action == SwipeAction.None) return null
+    return binding
 }
+
+fun swipeSideEnabled(binding: SwipeBinding, multiSelect: Boolean): Boolean =
+    !multiSelect && binding.action != SwipeAction.None
 
 fun barMoveMailbox(settings: Settings): String {
     return listOf(settings.swipeTrailing, settings.swipeLeading)
@@ -790,7 +796,9 @@ fun threadSwipeAlso(isMember: Boolean, expanded: Boolean, hidden: List<Long>, ac
     if (isMember || expanded || hidden.isEmpty()) return emptyList()
     return when (action) {
         SwipeAction.Delete, SwipeAction.Move, SwipeAction.SetFlag, SwipeAction.ClearFlag -> hidden
-        else -> emptyList()
+        SwipeAction.None, SwipeAction.Reply, SwipeAction.ReplyAll, SwipeAction.FlagScreen,
+        SwipeAction.Next, SwipeAction.Previous,
+        -> emptyList()
     }
 }
 
@@ -2288,8 +2296,10 @@ class IndexModel(
         rowMailbox: String = "",
         also: List<Long> = emptyList(),
     ): IndexCommand {
+        if (binding.action == SwipeAction.None) return IndexCommand.None
         if (foreign(rowMailbox)) {
             when (binding.action) {
+                SwipeAction.None -> return IndexCommand.None
                 SwipeAction.Reply, SwipeAction.ReplyAll -> {
                     val kind = if (binding.action == SwipeAction.Reply) ComposeKind.Reply else ComposeKind.ReplyAll
                     return IndexCommand.Compose(ComposeSeed(kind, rowMailbox, listOf(uid), listedEpoch(rowMailbox)))
@@ -2313,7 +2323,7 @@ class IndexModel(
     ): IndexCommand {
         val targets = (listOf(uid) + also).distinct()
         when (binding.action) {
-            SwipeAction.Next, SwipeAction.Previous -> return IndexCommand.None
+            SwipeAction.None, SwipeAction.Next, SwipeAction.Previous -> return IndexCommand.None
             SwipeAction.Delete -> {
                 val settings = store.load()
                 account = settings

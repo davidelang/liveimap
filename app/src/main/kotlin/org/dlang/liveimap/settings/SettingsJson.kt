@@ -238,87 +238,169 @@ internal fun readInboundRules(value: JsonValue): List<InboundRule> {
 
 private fun namesJson(names: List<String>): JsonValue = stringListJson(names)
 
-private fun layoutObject(rows: Int, toolbar: List<String>, overflow: List<String>, hidden: List<String>): JsonValue =
-    JsonValue.Obj(linkedMapOf(
+private fun facesJson(faces: Map<out Enum<*>, org.dlang.liveimap.ui.toolbar.ButtonFace>): JsonValue? {
+    val written = linkedMapOf<String, JsonValue>()
+    for ((action, face) in faces) {
+        val kept = face.canonical()
+        if (kept.isBlank()) continue
+        val fields = linkedMapOf<String, JsonValue>()
+        if (kept.text.isNotEmpty()) fields["text"] = JsonValue.Str(kept.text)
+        if (kept.icon.isNotEmpty()) fields["icon"] = JsonValue.Str(kept.icon)
+        if (fields.isNotEmpty()) written[action.name] = JsonValue.Obj(fields)
+    }
+    if (written.isEmpty()) return null
+    return JsonValue.Obj(written)
+}
+
+private fun layoutObject(
+    rows: Int,
+    toolbar: List<String>,
+    overflow: List<String>,
+    hidden: List<String>,
+    faces: Map<out Enum<*>, org.dlang.liveimap.ui.toolbar.ButtonFace>,
+): JsonValue {
+    val fields = linkedMapOf<String, JsonValue>(
         "rows" to JsonValue.Num(rows.toLong()),
         "toolbar" to namesJson(toolbar),
         "overflow" to namesJson(overflow),
         "hidden" to namesJson(hidden),
-    ))
+    )
+    val faceValue = facesJson(faces)
+    if (faceValue != null) fields["faces"] = faceValue
+    return JsonValue.Obj(fields)
+}
 
 private fun layoutParts(value: JsonValue): LayoutParts {
     val obj = value as? JsonValue.Obj ?: throw IllegalArgumentException("toolbar")
     val rows = (obj.fields["rows"] as? JsonValue.Num)?.value?.toInt() ?: 2
     if (rows !in 1..4) throw IllegalArgumentException("toolbar rows")
-    return LayoutParts(rows, readStringList(obj.fields.getValue("toolbar")), readStringList(obj.fields.getValue("overflow")), readStringList(obj.fields.getValue("hidden")))
+    return LayoutParts(
+        rows,
+        readStringList(obj.fields.getValue("toolbar")),
+        readStringList(obj.fields.getValue("overflow")),
+        readStringList(obj.fields.getValue("hidden")),
+        obj.fields["faces"],
+    )
 }
 
-private data class LayoutParts(val rows: Int, val toolbar: List<String>, val overflow: List<String>, val hidden: List<String>)
+private data class LayoutParts(
+    val rows: Int,
+    val toolbar: List<String>,
+    val overflow: List<String>,
+    val hidden: List<String>,
+    val faces: JsonValue?,
+)
+
+private fun <A : Enum<A>> knownActions(names: List<String>, values: List<A>): List<A> =
+    names.mapNotNull { name -> values.firstOrNull { it.name == name } }
+
+private fun <A : Enum<A>> readFaces(value: JsonValue?, values: List<A>): Map<A, org.dlang.liveimap.ui.toolbar.ButtonFace> {
+    val obj = value as? JsonValue.Obj ?: return emptyMap()
+    val out = linkedMapOf<A, org.dlang.liveimap.ui.toolbar.ButtonFace>()
+    for ((name, item) in obj.fields) {
+        val action = values.firstOrNull { it.name == name } ?: continue
+        val faceObj = item as? JsonValue.Obj ?: continue
+        val text = (faceObj.fields["text"] as? JsonValue.Str)?.value.orEmpty()
+        val icon = (faceObj.fields["icon"] as? JsonValue.Str)?.value.orEmpty()
+        val face = org.dlang.liveimap.ui.toolbar.ButtonFace(text, icon).canonical()
+        if (!face.isBlank()) out[action] = face
+    }
+    return out
+}
 
 internal fun indexBarJson(layout: IndexBarLayout): JsonValue =
-    layoutObject(layout.rows, layout.toolbar.map { it.name }, layout.overflow.map { it.name }, layout.hidden.map { it.name })
+    layoutObject(layout.rows, layout.toolbar.map { it.name }, layout.overflow.map { it.name }, layout.hidden.map { it.name }, layout.faces)
 
 internal fun readIndexBar(value: JsonValue): IndexBarLayout {
     val parts = layoutParts(value)
     val base = defaultIndexBar()
+    val (toolbar, overflow, hidden) = org.dlang.liveimap.ui.toolbar.mergeStoredBar(
+        knownActions(parts.toolbar, IndexBarAction.entries),
+        knownActions(parts.overflow, IndexBarAction.entries),
+        knownActions(parts.hidden, IndexBarAction.entries),
+        base.toolbar,
+        base.overflow,
+        base.hidden,
+    )
     return base.copy(
-        toolbar = parts.toolbar.map { enumValueOf<IndexBarAction>(it) },
-        overflow = parts.overflow.map { enumValueOf<IndexBarAction>(it) },
-        hidden = parts.hidden.map { enumValueOf<IndexBarAction>(it) },
+        toolbar = toolbar,
+        overflow = overflow,
+        hidden = hidden,
         rows = parts.rows,
+        faces = readFaces(parts.faces, IndexBarAction.entries),
     )
 }
 
 internal fun selectionBarJson(layout: org.dlang.liveimap.ui.toolbar.SelectionBarLayout): JsonValue =
-    layoutObject(layout.rows, layout.toolbar.map { it.name }, layout.overflow.map { it.name }, layout.hidden.map { it.name })
+    layoutObject(layout.rows, layout.toolbar.map { it.name }, layout.overflow.map { it.name }, layout.hidden.map { it.name }, layout.faces)
 
 internal fun readSelectionBar(value: JsonValue): org.dlang.liveimap.ui.toolbar.SelectionBarLayout {
     val parts = layoutParts(value)
-    return defaultSelectionBar().copy(
-        toolbar = parts.toolbar.map { enumValueOf(it) },
-        overflow = parts.overflow.map { enumValueOf(it) },
-        hidden = parts.hidden.map { enumValueOf(it) },
-        rows = parts.rows,
+    val base = defaultSelectionBar()
+    val values = org.dlang.liveimap.ui.toolbar.SelectionBarAction.entries
+    val (toolbar, overflow, hidden) = org.dlang.liveimap.ui.toolbar.mergeStoredBar(
+        knownActions(parts.toolbar, values),
+        knownActions(parts.overflow, values),
+        knownActions(parts.hidden, values),
+        base.toolbar,
+        base.overflow,
+        base.hidden,
     )
+    return base.copy(toolbar = toolbar, overflow = overflow, hidden = hidden, rows = parts.rows, faces = readFaces(parts.faces, values))
 }
 
 internal fun folderBarJson(layout: FolderBarLayout): JsonValue =
-    layoutObject(layout.rows, layout.toolbar.map { it.name }, layout.overflow.map { it.name }, layout.hidden.map { it.name })
+    layoutObject(layout.rows, layout.toolbar.map { it.name }, layout.overflow.map { it.name }, layout.hidden.map { it.name }, layout.faces)
 
 internal fun readFolderBar(value: JsonValue): FolderBarLayout {
     val parts = layoutParts(value)
-    return defaultFolderBar().copy(
-        toolbar = parts.toolbar.map { enumValueOf(it) },
-        overflow = parts.overflow.map { enumValueOf(it) },
-        hidden = parts.hidden.map { enumValueOf(it) },
-        rows = parts.rows,
+    val base = defaultFolderBar()
+    val values = org.dlang.liveimap.ui.toolbar.FolderBarAction.entries
+    val (toolbar, overflow, hidden) = org.dlang.liveimap.ui.toolbar.mergeStoredBar(
+        knownActions(parts.toolbar, values),
+        knownActions(parts.overflow, values),
+        knownActions(parts.hidden, values),
+        base.toolbar,
+        base.overflow,
+        base.hidden,
     )
+    return base.copy(toolbar = toolbar, overflow = overflow, hidden = hidden, rows = parts.rows, faces = readFaces(parts.faces, values))
 }
 
 internal fun readerToolbarJson(layout: ReaderToolbarLayout): JsonValue =
-    layoutObject(layout.rows, layout.toolbar.map { it.name }, layout.overflow.map { it.name }, layout.hidden.map { it.name })
+    layoutObject(layout.rows, layout.toolbar.map { it.name }, layout.overflow.map { it.name }, layout.hidden.map { it.name }, layout.faces)
 
 internal fun readReaderToolbar(value: JsonValue): ReaderToolbarLayout {
     val parts = layoutParts(value)
-    return defaultReaderToolbar().copy(
-        toolbar = parts.toolbar.map { enumValueOf(it) },
-        overflow = parts.overflow.map { enumValueOf(it) },
-        hidden = parts.hidden.map { enumValueOf(it) },
-        rows = parts.rows,
+    val base = defaultReaderToolbar()
+    val values = org.dlang.liveimap.ui.toolbar.ReaderToolbarAction.entries
+    val (toolbar, overflow, hidden) = org.dlang.liveimap.ui.toolbar.mergeStoredBar(
+        knownActions(parts.toolbar, values),
+        knownActions(parts.overflow, values),
+        knownActions(parts.hidden, values),
+        base.toolbar,
+        base.overflow,
+        base.hidden,
     )
+    return base.copy(toolbar = toolbar, overflow = overflow, hidden = hidden, rows = parts.rows, faces = readFaces(parts.faces, values))
 }
 
 internal fun composeBarJson(layout: ComposeBarLayout): JsonValue =
-    layoutObject(layout.rows, layout.toolbar.map { it.name }, layout.overflow.map { it.name }, layout.hidden.map { it.name })
+    layoutObject(layout.rows, layout.toolbar.map { it.name }, layout.overflow.map { it.name }, layout.hidden.map { it.name }, layout.faces)
 
 internal fun readComposeBar(value: JsonValue): ComposeBarLayout {
     val parts = layoutParts(value)
-    return defaultComposeBar().copy(
-        toolbar = parts.toolbar.map { enumValueOf(it) },
-        overflow = parts.overflow.map { enumValueOf(it) },
-        hidden = parts.hidden.map { enumValueOf(it) },
-        rows = parts.rows,
+    val base = defaultComposeBar()
+    val values = org.dlang.liveimap.ui.toolbar.ComposeBarAction.entries
+    val (toolbar, overflow, hidden) = org.dlang.liveimap.ui.toolbar.mergeStoredBar(
+        knownActions(parts.toolbar, values),
+        knownActions(parts.overflow, values),
+        knownActions(parts.hidden, values),
+        base.toolbar,
+        base.overflow,
+        base.hidden,
     )
+    return base.copy(toolbar = toolbar, overflow = overflow, hidden = hidden, rows = parts.rows, faces = readFaces(parts.faces, values))
 }
 
 internal fun Settings.preservedJson(key: String): JsonValue? {

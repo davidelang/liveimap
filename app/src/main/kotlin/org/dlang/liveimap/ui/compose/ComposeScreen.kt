@@ -2125,22 +2125,20 @@ private fun ComposeForm(
                 actions = {
                     if (seed.kind != ComposeKind.Bounce) {
                         if (!deliveryDone) {
-                            val composeIcons = ArrayList<@Composable () -> Unit>(org.dlang.liveimap.ui.toolbar.ToolbarStore.composeBar().toolbar.size)
-                            for (action in org.dlang.liveimap.ui.toolbar.ToolbarStore.composeBar().toolbar) {
+                            val composeLayout = org.dlang.liveimap.ui.toolbar.ToolbarStore.composeBar()
+                            val composeIcons = ArrayList<@Composable () -> Unit>(composeLayout.toolbar.size)
+                            for (action in composeLayout.toolbar) {
                                 when (action) {
                                     ComposeBarAction.Postpone -> composeIcons.add {
-                                        HelpIconButton(
-                                            label = S("Postpone"),
-                                            help = S("Saves this message to send later."),
-                                            page = "writing.html#postpone",
+                                        org.dlang.liveimap.ui.toolbar.BarActionControl(
+                                            title = S("Postpone"),
+                                            face = composeLayout.faces[action] ?: org.dlang.liveimap.ui.toolbar.ButtonFace(),
+                                            defaultIcon = org.dlang.liveimap.ui.toolbar.composeDefaultIcon(action),
                                             onClick = { postponeDraft() },
                                             enabled = account.postponedMailbox.isNotEmpty(),
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Filled.Save,
-                                                contentDescription = S("Postpone"),
-                                            )
-                                        }
+                                            help = S("Saves this message to send later."),
+                                            page = "writing.html#postpone",
+                                        )
                                     }
                                 }
                             }

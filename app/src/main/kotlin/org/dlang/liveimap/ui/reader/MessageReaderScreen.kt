@@ -222,9 +222,12 @@ import org.dlang.liveimap.ui.index.mailUndoText
 import org.dlang.liveimap.ui.compose.attachmentParts
 import org.dlang.liveimap.ui.compose.nextWireCount
 import org.dlang.liveimap.ui.compose.textPart
+import org.dlang.liveimap.ui.toolbar.BarActionControl
+import org.dlang.liveimap.ui.toolbar.ButtonFace
 import org.dlang.liveimap.ui.toolbar.ReaderToolbarAction
 import org.dlang.liveimap.ui.toolbar.ToolbarIconRows
 import org.dlang.liveimap.ui.toolbar.effectiveReaderToolbar
+import org.dlang.liveimap.ui.toolbar.readerDefaultIcon
 import org.dlang.liveimap.ui.toolbar.toolbarExpandedHeight
 import org.dlang.liveimap.ui.toolbar.visibleReaderActions
 
@@ -1967,6 +1970,7 @@ private fun ReaderScreen(
 
     fun performReaderSwipe(binding: SwipeBinding) {
         when (binding.action) {
+            SwipeAction.None -> return
             SwipeAction.Next -> stepReader(forward = true)
             SwipeAction.Previous -> stepReader(forward = false)
             SwipeAction.Reply ->
@@ -2047,6 +2051,92 @@ private fun ReaderScreen(
             ReaderToolbarAction.Bounce ->
                 onCompose(ComposeSeed(ComposeKind.Bounce, mailbox, listOf(uid), readerEpoch))
             ReaderToolbarAction.Headers -> toggleAllHeaders()
+            ReaderToolbarAction.MarkDeleted -> runChosenPolicy(DeletePolicy.MarkDeleted)
+            ReaderToolbarAction.MoveToTrash -> runChosenPolicy(DeletePolicy.MoveToTrash)
+            ReaderToolbarAction.DeletePermanently -> runChosenPolicy(DeletePolicy.DeletePermanently)
+            ReaderToolbarAction.Save -> scope.launch {
+                val delimiter = try {
+                    session.namespaces().firstOrNull { it.kind == org.dlang.liveimap.session.NamespaceKind.Personal }?.delimiter ?: '.'
+                } catch (error: kotlinx.coroutines.CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    '.'
+                }
+                val offered = saveFolderName(
+                    account.saveNameRule,
+                    account.savedMailbox,
+                    account.lastSaveMailbox,
+                    headerFrom,
+                    headerSender,
+                    headerTo,
+                    headerResentTo,
+                    delimiter,
+                )
+                if (offered.isNotEmpty()) {
+                    saveOffer = offered
+                    confirmSave = true
+                } else {
+                    choosingSave = true
+                }
+            }
+            ReaderToolbarAction.TakeAddress -> {
+                if (account.addressSave() is AddressSave.None) {
+                    postSnack(noAddressBookText)
+                } else {
+                    val found = takeAddresses(
+                        headerFrom,
+                        headerSender,
+                        headerTo,
+                        headerCc,
+                        headerResentTo,
+                    )
+                    if (found.isEmpty()) {
+                        postSnack(noAddressesText)
+                    } else {
+                        takeChoices = found
+                        confirmTake = true
+                    }
+                }
+            }
+            ReaderToolbarAction.FilterLike ->
+                onFilterLike(headerFrom, headerTo, listIdKey(headerListId), headerSubject, accountId)
+            ReaderToolbarAction.OriginalColors -> originalColors = !originalColors
+            ReaderToolbarAction.SenderImages -> {
+                val on = trustSenderKey(headerFrom) in imageTrust.senders
+                val nextTrust = withSender(imageTrust, headerFrom, !on)
+                imageTrust = nextTrust
+                if (trustCanSave) scope.launch {
+                    val saved = store.onAccount {
+                        saveImageTrust(context.filesDir, accountId, nextTrust, SettingsHub.uiNow().maxImageTrustBytes.toInt().toLong())
+                    }
+                    if (saved.error != null) postSnack(S(context, "Could not save image trust"))
+                }
+                if (!on) allowImages = true
+            }
+            ReaderToolbarAction.ListImages -> {
+                val on = listIdKey(headerListId) in imageTrust.lists
+                val nextTrust = withList(imageTrust, headerListId, !on)
+                imageTrust = nextTrust
+                if (trustCanSave) scope.launch {
+                    val saved = store.onAccount {
+                        saveImageTrust(context.filesDir, accountId, nextTrust, SettingsHub.uiNow().maxImageTrustBytes.toInt().toLong())
+                    }
+                    if (saved.error != null) postSnack(S(context, "Could not save image trust"))
+                }
+                if (!on) allowImages = true
+            }
+            ReaderToolbarAction.ForwardStyle -> onCompose(
+                ComposeSeed(
+                    ComposeKind.Forward,
+                    mailbox,
+                    listOf(uid),
+                    readerEpoch,
+                    forwardAsAttachment = !account.forwardAsAttachment,
+                    quoteView = quoteViewName(),
+                ),
+            )
+            ReaderToolbarAction.BodyHeaders -> requestView(BodyView.Headers)
+            ReaderToolbarAction.Raw -> requestView(BodyView.Raw)
         }
     }
 
@@ -2205,58 +2295,33 @@ private fun ReaderScreen(
                     }
                     val readerIcons = ArrayList<@Composable () -> Unit>(barActions.size)
                     for (action in barActions) {
-                        if (action == ReaderToolbarAction.Refresh) {
-                            readerIcons.add {
-                                IconButton(onClick = { runReaderAction(action) }) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Refresh,
-                                        contentDescription = S("Refresh"),
-                                    )
-                                }
+                        if (!readerActionShown(action, effectivePolicy, readerUidPlus, trashKnown, renderedHtml, dark, headerFrom, headerListId, imageTrust)) continue
+                        val face = readerLayout.faces[action] ?: ButtonFace()
+                        readerIcons.add {
+                            val label = readerRowTitle(action, effectivePolicy, originalColors, headerFrom, headerListId, imageTrust, account.forwardAsAttachment)
+                            val help = when (action) {
+                                ReaderToolbarAction.Reply -> S("Answers the sender.")
+                                ReaderToolbarAction.ReplyAll -> S("Answers the sender and the other recipients.")
+                                ReaderToolbarAction.Forward -> S("Forwards this message.")
+                                ReaderToolbarAction.Delete -> S("Deletes this message, using the account delete setting.")
+                                else -> null
                             }
-                        } else {
-                            readerIcons.add {
-                                val label = if (action == ReaderToolbarAction.Delete) {
-                                    deletePolicyLabel(effectivePolicy)
-                                } else {
-                                    readerActionName(action)
-                                }
-                                val helpRes = when (action) {
-                                    ReaderToolbarAction.Reply -> org.dlang.liveimap.i18n.literal.S("Answers the sender.")
-                                    ReaderToolbarAction.ReplyAll -> org.dlang.liveimap.i18n.literal.S("Answers the sender and the other recipients.")
-                                    ReaderToolbarAction.Forward -> org.dlang.liveimap.i18n.literal.S("Forwards this message.")
-                                    ReaderToolbarAction.Delete -> org.dlang.liveimap.i18n.literal.S("Deletes this message, using the account delete setting.")
-                                    else -> null
-                                }
-                                val helpPage = when (action) {
-                                    ReaderToolbarAction.Reply,
-                                    ReaderToolbarAction.ReplyAll,
-                                    ReaderToolbarAction.Forward,
-                                    -> "reading.html#reply"
-                                    ReaderToolbarAction.Delete -> "reading.html#delete"
-                                    else -> null
-                                }
-                                if (helpRes != null && helpPage != null) {
-                                    HelpIconButton(
-                                        label = label,
-                                        help = S(helpRes),
-                                        page = helpPage,
-                                        onClick = { runReaderAction(action) },
-                                    ) {
-                                        Icon(
-                                            imageVector = readerActionImage(action),
-                                            contentDescription = label,
-                                        )
-                                    }
-                                } else {
-                                    IconButton(onClick = { runReaderAction(action) }) {
-                                        Icon(
-                                            imageVector = readerActionImage(action),
-                                            contentDescription = label,
-                                        )
-                                    }
-                                }
+                            val page = when (action) {
+                                ReaderToolbarAction.Reply,
+                                ReaderToolbarAction.ReplyAll,
+                                ReaderToolbarAction.Forward,
+                                -> "reading.html#reply"
+                                ReaderToolbarAction.Delete -> "reading.html#delete"
+                                else -> null
                             }
+                            BarActionControl(
+                                title = label,
+                                face = face,
+                                defaultIcon = readerDefaultIcon(action),
+                                onClick = { runReaderAction(action) },
+                                help = help,
+                                page = page,
+                            )
                         }
                     }
                     ToolbarIconRows(
@@ -2303,220 +2368,33 @@ private fun ReaderScreen(
                         )
                     }
                 } else {
-                for (policy in alternateDeletePolicies(effectivePolicy, readerUidPlus, trashKnown)) {
-                    val policyLabel = deletePolicyLabel(policy)
-                    HelpDropdownMenuItem(
-                        label = policyLabel,
-                        help = S("Deletes with this policy."),
-                        page = "reading.html",
-                        text = { Text(policyLabel) },
-                        onClick = {
-                            moreMenu = false
-                            runChosenPolicy(policy)
-                        },
-                    )
-                }
                 for (action in menuActions) {
-                    if (action == ReaderToolbarAction.Refresh) {
-                        val title = S("Refresh")
-                        HelpDropdownMenuItem(
-                            label = title,
-                            help = S("Loads the message again."),
-                            page = "reading.html",
-                            text = { Text(title) },
-                            onClick = {
-                                moreMenu = false
-                                runReaderAction(action)
-                            },
-                        )
-                    } else {
-                        val title = if (action == ReaderToolbarAction.Delete) {
-                            deletePolicyLabel(effectivePolicy)
-                        } else {
-                            readerActionName(action)
-                        }
-                        HelpDropdownMenuItem(
-                            label = title,
-                            help = readerMenuHelp(action),
-                            page = "reading.html",
-                            text = { Text(title) },
-                            onClick = {
-                                moreMenu = false
-                                runReaderAction(action)
-                            },
-                        )
+                    if (!readerActionShown(action, effectivePolicy, readerUidPlus, trashKnown, renderedHtml, dark, headerFrom, headerListId, imageTrust)) continue
+                    val title = readerRowTitle(action, effectivePolicy, originalColors, headerFrom, headerListId, imageTrust, account.forwardAsAttachment)
+                    val help = when (action) {
+                        ReaderToolbarAction.OriginalColors -> if (originalColors) S("Shows the message with dark colors.")
+                            else S("Shows the message with its own colors.")
+                        ReaderToolbarAction.SenderImages -> if (trustSenderKey(headerFrom) in imageTrust.senders) S("Blocks images from this sender.")
+                            else S("Allows images from this sender.")
+                        ReaderToolbarAction.ListImages -> if (listIdKey(headerListId) in imageTrust.lists) S("Blocks images from this list.")
+                            else S("Allows images from this list.")
+                        else -> readerMenuHelp(action)
                     }
-                }
-                val saveLabel = S("Save")
-                HelpDropdownMenuItem(
-                    label = saveLabel,
-                    help = S("Saves the message without deleting it."),
-                    page = "reading.html",
-                    text = { Text(saveLabel) },
-                    onClick = {
-                        moreMenu = false
-                        scope.launch {
-                            // F60: the personal namespace's delimiter, so a sender's "a.b" stays one folder name.
-                            val delimiter = try {
-                                session.namespaces().firstOrNull { it.kind == org.dlang.liveimap.session.NamespaceKind.Personal }?.delimiter ?: '.'
-                            } catch (error: kotlinx.coroutines.CancellationException) {
-                                throw error
-                            } catch (_: Exception) {
-                                '.' // unknown: be conservative
-                            }
-                            val offered = saveFolderName(
-                                account.saveNameRule,
-                                account.savedMailbox,
-                                account.lastSaveMailbox,
-                                headerFrom,
-                                headerSender,
-                                headerTo,
-                                headerResentTo,
-                                delimiter,
-                            )
-                            if (offered.isNotEmpty()) {
-                                saveOffer = offered
-                                confirmSave = true
-                            } else {
-                                choosingSave = true
-                            }
-                        }
-                    },
-                )
-                val takeAddress = S("Take address")
-                HelpDropdownMenuItem(
-                    label = takeAddress,
-                    help = S("Copies an address from the message."),
-                    page = "reading.html",
-                    text = { Text(takeAddress) },
-                    onClick = {
-                        moreMenu = false
-                        if (account.addressSave() is AddressSave.None) {
-                            postSnack(noAddressBookText)
-                        } else {
-                            val found = takeAddresses(
-                                headerFrom,
-                                headerSender,
-                                headerTo,
-                                headerCc,
-                                headerResentTo,
-                            )
-                            if (found.isEmpty()) {
-                                postSnack(noAddressesText)
-                            } else {
-                                takeChoices = found
-                                confirmTake = true
-                            }
-                        }
-                    },
-                )
-                val filterLike = S("Filter messages like this…")
-                HelpDropdownMenuItem(
-                    label = filterLike,
-                    help = S("Starts a filter from this message."),
-                    page = "reading.html",
-                    text = { Text(filterLike) },
-                    onClick = {
-                        moreMenu = false
-                        onFilterLike(headerFrom, headerTo, listIdKey(headerListId), headerSubject, accountId)
-                    },
-                )
-                if (renderedHtml && dark) {
-                    val colorLabel = if (originalColors) S("Dark theme colors") else S("Original colors")
+                    val tag = when (action) {
+                        ReaderToolbarAction.OriginalColors -> "reader-original-colors"
+                        ReaderToolbarAction.SenderImages -> "reader-images-sender"
+                        ReaderToolbarAction.ListImages -> "reader-images-list"
+                        else -> null
+                    }
                     HelpDropdownMenuItem(
-                        label = colorLabel,
-                        help = if (originalColors) S("Shows the message with dark colors.")
-                            else S("Shows the message with its own colors."),
+                        label = title,
+                        help = help,
                         page = "reading.html",
-                        text = { Text(colorLabel) },
+                        modifier = if (tag == null) Modifier else Modifier.testTag(tag),
+                        text = { Text(title) },
                         onClick = {
                             moreMenu = false
-                            originalColors = !originalColors
-                        },
-                        modifier = Modifier.testTag("reader-original-colors"),
-                    )
-                }
-                if (renderedHtml && trustSenderKey(headerFrom).isNotEmpty()) {
-                    val on = trustSenderKey(headerFrom) in imageTrust.senders
-                    val senderKey = trustSenderKey(headerFrom)
-                    val senderLabel = if (on) S("Stop always showing images from %1\$s", senderKey) else S("Always show images from %1\$s", senderKey)
-                    HelpDropdownMenuItem(
-                        label = senderLabel,
-                        help = if (on) S("Blocks images from this sender.")
-                            else S("Allows images from this sender."),
-                        page = "reading.html",
-                        text = { Text(senderLabel) },
-                        onClick = {
-                            moreMenu = false
-                            val nextTrust = withSender(imageTrust, headerFrom, !on)
-                            imageTrust = nextTrust
-                            if (trustCanSave) scope.launch {
-                                val saved = store.onAccount {
-                                    saveImageTrust(context.filesDir, accountId, nextTrust, SettingsHub.uiNow().maxImageTrustBytes.toInt().toLong())
-                                }
-                                if (saved.error != null) postSnack(S(context, "Could not save image trust"))
-                            }
-                            if (!on) allowImages = true
-                        },
-                        modifier = Modifier.testTag("reader-images-sender"),
-                    )
-                }
-                if (renderedHtml && listIdKey(headerListId).isNotEmpty()) {
-                    val on = listIdKey(headerListId) in imageTrust.lists
-                    val listKey = listIdKey(headerListId)
-                    val listLabel = if (on) S("Stop always showing images from this list (%1\$s)", listKey) else S("Always show images from this list (%1\$s)", listKey)
-                    HelpDropdownMenuItem(
-                        label = listLabel,
-                        help = if (on) S("Blocks images from this list.")
-                            else S("Allows images from this list."),
-                        page = "reading.html",
-                        text = { Text(listLabel) },
-                        onClick = {
-                            moreMenu = false
-                            val nextTrust = withList(imageTrust, headerListId, !on)
-                            imageTrust = nextTrust
-                            if (trustCanSave) scope.launch {
-                                val saved = store.onAccount {
-                                    saveImageTrust(context.filesDir, accountId, nextTrust, SettingsHub.uiNow().maxImageTrustBytes.toInt().toLong())
-                                }
-                                if (saved.error != null) postSnack(S(context, "Could not save image trust"))
-                            }
-                            if (!on) allowImages = true
-                        },
-                        modifier = Modifier.testTag("reader-images-list"),
-                    )
-                }
-                val forwardLabel = forwardStyleName(account.forwardAsAttachment)
-                HelpDropdownMenuItem(
-                    label = forwardLabel,
-                    help = S("Forwards in this style."),
-                    page = "reading.html",
-                    text = { Text(forwardLabel) },
-                    onClick = {
-                        moreMenu = false
-                        onCompose(
-                            ComposeSeed(
-                                ComposeKind.Forward,
-                                mailbox,
-                                listOf(uid),
-                                readerEpoch,
-                                forwardAsAttachment = !account.forwardAsAttachment,
-                                quoteView = quoteViewName(),
-                            ),
-                        )
-                    },
-                )
-                // Headers and Raw are this message only. They are not saved.
-                listOf(BodyView.Headers, BodyView.Raw).forEach { view ->
-                    val viewLabel = bodyViewName(view)
-                    HelpDropdownMenuItem(
-                        label = viewLabel,
-                        help = S("Shows the message in this view."),
-                        page = "reading.html",
-                        text = { Text(viewLabel) },
-                        onClick = {
-                            moreMenu = false
-                            requestView(view)
+                            runReaderAction(action)
                         },
                     )
                 }
@@ -2568,14 +2446,17 @@ private fun ReaderScreen(
             trailing = account.readerSwipeTrailing,
             leading = account.readerSwipeLeading,
         )
-        if (binding != null) performReaderSwipe(binding)
+        if (binding != null && binding.action != SwipeAction.None) performReaderSwipe(binding)
         dismissState.reset()
     }
     Box(Modifier.fillMaxSize().onSizeChanged { swipeWidth = it.width }) {
+    val readerStart = if (leftToRight) account.readerSwipeLeading else account.readerSwipeTrailing
+    val readerEnd = if (leftToRight) account.readerSwipeTrailing else account.readerSwipeLeading
     SwipeToDismissBox(
         state = dismissState,
-        enableDismissFromStartToEnd = true,
-        enableDismissFromEndToStart = true,
+        enableDismissFromStartToEnd = readerStart.action != SwipeAction.None,
+        enableDismissFromEndToStart = readerEnd.action != SwipeAction.None,
+        gesturesEnabled = readerStart.action != SwipeAction.None || readerEnd.action != SwipeAction.None,
         backgroundContent = {
             val offset = runCatching { dismissState.requireOffset() }.getOrDefault(0f)
             val binding = swipeBindingForOffset(
@@ -2584,7 +2465,7 @@ private fun ReaderScreen(
                 trailing = account.readerSwipeTrailing,
                 leading = account.readerSwipeLeading,
             )
-            if (binding != null) {
+            if (binding != null && binding.action != SwipeAction.None) {
                 val visual = swipeVisual(binding.action)
                 val tint = if (binding.action == SwipeAction.Delete) {
                     MaterialTheme.colorScheme.onErrorContainer
@@ -3404,6 +3285,61 @@ private fun deletePolicyLabel(policy: DeletePolicy): String = stringResource(
 )
 
 @Composable
+private fun readerActionShown(
+    action: ReaderToolbarAction,
+    policy: DeletePolicy,
+    uidPlus: Boolean,
+    trashKnown: Boolean,
+    renderedHtml: Boolean,
+    dark: Boolean,
+    headerFrom: String,
+    headerListId: String,
+    imageTrust: ImageTrust,
+): Boolean {
+    val alternates = alternateDeletePolicies(policy, uidPlus, trashKnown)
+    return when (action) {
+        ReaderToolbarAction.MarkDeleted -> DeletePolicy.MarkDeleted in alternates
+        ReaderToolbarAction.MoveToTrash -> DeletePolicy.MoveToTrash in alternates
+        ReaderToolbarAction.DeletePermanently -> DeletePolicy.DeletePermanently in alternates
+        ReaderToolbarAction.OriginalColors -> renderedHtml && dark
+        ReaderToolbarAction.SenderImages -> renderedHtml && trustSenderKey(headerFrom).isNotEmpty()
+        ReaderToolbarAction.ListImages -> renderedHtml && listIdKey(headerListId).isNotEmpty()
+        else -> true
+    }
+}
+
+@Composable
+private fun readerRowTitle(
+    action: ReaderToolbarAction,
+    policy: DeletePolicy,
+    originalColors: Boolean,
+    headerFrom: String,
+    headerListId: String,
+    imageTrust: ImageTrust,
+    forwardAsAttachment: Boolean,
+): String = when (action) {
+    ReaderToolbarAction.Delete -> deletePolicyLabel(policy)
+    ReaderToolbarAction.MarkDeleted -> deletePolicyLabel(DeletePolicy.MarkDeleted)
+    ReaderToolbarAction.MoveToTrash -> deletePolicyLabel(DeletePolicy.MoveToTrash)
+    ReaderToolbarAction.DeletePermanently -> deletePolicyLabel(DeletePolicy.DeletePermanently)
+    ReaderToolbarAction.OriginalColors -> if (originalColors) S("Dark theme colors") else S("Original colors")
+    ReaderToolbarAction.SenderImages -> {
+        val on = trustSenderKey(headerFrom) in imageTrust.senders
+        val senderKey = trustSenderKey(headerFrom)
+        if (on) S("Stop always showing images from %1\$s", senderKey) else S("Always show images from %1\$s", senderKey)
+    }
+    ReaderToolbarAction.ListImages -> {
+        val on = listIdKey(headerListId) in imageTrust.lists
+        val listKey = listIdKey(headerListId)
+        if (on) S("Stop always showing images from this list (%1\$s)", listKey) else S("Always show images from this list (%1\$s)", listKey)
+    }
+    ReaderToolbarAction.ForwardStyle -> forwardStyleName(forwardAsAttachment)
+    ReaderToolbarAction.BodyHeaders -> bodyViewName(BodyView.Headers)
+    ReaderToolbarAction.Raw -> bodyViewName(BodyView.Raw)
+    else -> readerActionName(action)
+}
+
+@Composable
 private fun readerMenuHelp(action: ReaderToolbarAction): String = when (action) {
         ReaderToolbarAction.Refresh -> S("Loads the message again.")
         ReaderToolbarAction.Reply -> S("Replies to the sender.")
@@ -3414,6 +3350,20 @@ private fun readerMenuHelp(action: ReaderToolbarAction): String = when (action) 
         ReaderToolbarAction.Spam -> S("Marks the message as spam.")
         ReaderToolbarAction.Bounce -> S("Bounces the message.")
         ReaderToolbarAction.Headers -> S("Shows every header.")
+        ReaderToolbarAction.MarkDeleted,
+        ReaderToolbarAction.MoveToTrash,
+        ReaderToolbarAction.DeletePermanently,
+        -> S("Deletes with this policy.")
+        ReaderToolbarAction.Save -> S("Saves the message without deleting it.")
+        ReaderToolbarAction.TakeAddress -> S("Copies an address from the message.")
+        ReaderToolbarAction.FilterLike -> S("Starts a filter from this message.")
+        ReaderToolbarAction.OriginalColors -> S("Shows the message with its own colors.")
+        ReaderToolbarAction.SenderImages -> S("Allows images from this sender.")
+        ReaderToolbarAction.ListImages -> S("Allows images from this list.")
+        ReaderToolbarAction.ForwardStyle -> S("Forwards in this style.")
+        ReaderToolbarAction.BodyHeaders,
+        ReaderToolbarAction.Raw,
+        -> S("Shows the message in this view.")
     }
 
 @Composable
@@ -3427,6 +3377,18 @@ private fun readerActionName(action: ReaderToolbarAction): String = when (action
         ReaderToolbarAction.Spam -> S("Spam")
         ReaderToolbarAction.Bounce -> S("Bounce")
         ReaderToolbarAction.Headers -> S("All headers")
+        ReaderToolbarAction.MarkDeleted -> S("Mark as deleted")
+        ReaderToolbarAction.MoveToTrash -> S("Move to Trash")
+        ReaderToolbarAction.DeletePermanently -> S("Delete permanently")
+        ReaderToolbarAction.Save -> S("Save")
+        ReaderToolbarAction.TakeAddress -> S("Take address")
+        ReaderToolbarAction.FilterLike -> S("Filter messages like this…")
+        ReaderToolbarAction.OriginalColors -> S("Original colors")
+        ReaderToolbarAction.SenderImages -> S("Sender images")
+        ReaderToolbarAction.ListImages -> S("List images")
+        ReaderToolbarAction.ForwardStyle -> S("Forward style")
+        ReaderToolbarAction.BodyHeaders -> S("Headers")
+        ReaderToolbarAction.Raw -> S("Raw source")
     }
 
 @Composable
@@ -3444,18 +3406,6 @@ private fun forwardStyleName(asAttachment: Boolean): String = oppositeForwardLab
     S("Forward as attachment", name = "label_forward_attachment"),
     asAttachment,
 )
-
-private fun readerActionImage(action: ReaderToolbarAction) = when (action) {
-    ReaderToolbarAction.Refresh -> Icons.Filled.Refresh
-    ReaderToolbarAction.Reply -> Icons.AutoMirrored.Filled.Reply
-    ReaderToolbarAction.ReplyAll -> Icons.AutoMirrored.Filled.ReplyAll
-    ReaderToolbarAction.Forward -> Icons.AutoMirrored.Filled.Forward
-    ReaderToolbarAction.Delete -> Icons.Filled.Delete
-    ReaderToolbarAction.Move -> moveImage
-    ReaderToolbarAction.Spam -> spamImage
-    ReaderToolbarAction.Bounce -> Icons.AutoMirrored.Filled.Redo
-    ReaderToolbarAction.Headers -> Icons.Filled.Code
-}
 
 @Composable
 private fun ReaderHeaderCard(
@@ -4018,6 +3968,7 @@ private fun ReaderDisplayMenu(selected: ReaderDisplay, onOpen: () -> Unit) {
 
 @Composable
 private fun readerSwipeActionName(action: SwipeAction): String = when (action) {
+        SwipeAction.None -> S("No action")
         SwipeAction.Delete -> S("Delete")
         SwipeAction.Move -> S("Move")
         SwipeAction.Reply -> S("Reply")
