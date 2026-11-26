@@ -510,12 +510,16 @@
                   "default": false,
                   "title": "Same as IMAP login",
                   "visibleWhen": {
-                    "setting": "emailSubmission",
-                    "equals": false
-                  },
-                  "enabledWhen": {
-                    "setting": "smtpNoAuth",
-                    "notEquals": "On"
+                    "all": [
+                      {
+                        "setting": "emailSubmission",
+                        "equals": false
+                      },
+                      {
+                        "setting": "smtpNoAuth",
+                        "equals": "Off"
+                      }
+                    ]
                   }
                 },
                 {
@@ -523,22 +527,18 @@
                   "type": "password",
                   "title": "SMTP password",
                   "visibleWhen": {
-                    "any": [
+                    "all": [
                       {
-                        "setting": "accountAuth",
-                        "equals": "password"
+                        "setting": "emailSubmission",
+                        "equals": false
                       },
                       {
-                        "all": [
-                          {
-                            "setting": "accountAuth",
-                            "equals": "oauth2"
-                          },
-                          {
-                            "setting": "smtpSameAsImap",
-                            "equals": false
-                          }
-                        ]
+                        "setting": "smtpNoAuth",
+                        "equals": "Off"
+                      },
+                      {
+                        "setting": "smtpSameAsImap",
+                        "equals": false
                       }
                     ]
                   }

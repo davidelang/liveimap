@@ -4420,3 +4420,5 @@ Instrumented fakeimap cases call LibetpanMailSession, platformJmapMailSession, a
 ## 2026-11-26 - Index search field
 
 - The index search field is a full-width row, and its buttons wrap below it.
+
+## 2026-11-26 - SMTP password and Same as IMAP login hide unless SMTP login is required, and the password also hides when Same as IMAP login is on.
