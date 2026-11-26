@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -2177,6 +2179,7 @@ private fun MessageIndexLoaded(
     }
 
 
+    @OptIn(ExperimentalLayoutApi::class)
     @Composable
     fun IndexSearchBar() {
                 // Focus the query field when search opens, so typing (keyboard, voice, handwriting) goes into it
@@ -2200,6 +2203,41 @@ private fun MessageIndexLoaded(
                         .fillMaxWidth()
                         .padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { next ->
+                            val cleared = next.isEmpty() && query.isNotEmpty()
+                            query = next
+                            if (cleared) {
+                                searchFieldOpen = false
+                                searchVisible = false
+                                narrowArmed = false
+                                prompt = null
+                                enqueueModel {
+
+                                    noteVisibleTop()
+                                    model.applySearch("")
+                                    pull()
+                                
+                                    if (model.rows.isNotEmpty()) scrollToStart()
+                                }
+                            }
+                        },
+                        label = { Text(S("Search")) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { runSearch() }),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(searchFocus)
+                            .testTag("index-search-field"),
+                    )
+                }
+                FlowRow(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Box {
@@ -2226,49 +2264,12 @@ private fun MessageIndexLoaded(
                             }
                         }
                     }
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { next ->
-                            val cleared = next.isEmpty() && query.isNotEmpty()
-                            query = next
-                            if (cleared) {
-                                searchFieldOpen = false
-                                searchVisible = false
-                                narrowArmed = false
-                                prompt = null
-                                enqueueModel {
-
-                                    noteVisibleTop()
-                                    model.applySearch("")
-                                    pull()
-                                
-                                    if (model.rows.isNotEmpty()) scrollToStart()
-                                }
-                            }
-                        },
-                        label = { Text(S("Search")) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { runSearch() }),
-                        modifier = Modifier
-                            .weight(1f)
-                            .focusRequester(searchFocus)
-                            .testTag("index-search-field"),
-                    )
                     TextButton(onClick = { runSearch() }) {
                         Text(S("Search"))
                     }
                     TextButton(onClick = onAdvanced) {
                         Text(S("Advanced", name = "index_search_advanced"))
                     }
-                }
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
                     TextButton(onClick = {
                         if (query.isEmpty()) return@TextButton
                         saveName = ""

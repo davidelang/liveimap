@@ -4416,3 +4416,7 @@ Instrumented fakeimap cases call LibetpanMailSession, platformJmapMailSession, a
 - The app installs on Android 6.
 
 ## 2026-11-25 - A swipe can do nothing, and an overflow command can sit on the toolbar as its icon or as text.
+
+## 2026-11-26 - Index search field
+
+- The index search field is a full-width row, and its buttons wrap below it.
