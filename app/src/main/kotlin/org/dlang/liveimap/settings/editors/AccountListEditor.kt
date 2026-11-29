@@ -27,6 +27,8 @@ fun AccountListEditor(
     onPick: (String) -> Unit,
     onRemove: (String) -> Unit,
     onAdd: () -> Unit,
+    onGmail: () -> Unit = {},
+    onFastmail: () -> Unit = {},
     deletingName: String? = null,
     deleteError: String? = null,
     onRetryDelete: () -> Unit = {},
@@ -58,6 +60,12 @@ fun AccountListEditor(
         }
         TextButton(onClick = onAdd) {
             Text(S("Add account"))
+        }
+        TextButton(onClick = onGmail) {
+            Text(S("+gmail"))
+        }
+        TextButton(onClick = onFastmail) {
+            Text(S("+fastmail"))
         }
         if (deletingName != null) Text(S("Deleting %1\$s…", deletingName))
         if (deleteError != null) {

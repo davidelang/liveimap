@@ -1,6 +1,10 @@
 package org.dlang.liveimap.ui
 import org.dlang.liveimap.i18n.S
+import org.dlang.liveimap.settings.MailProvider
 import org.dlang.liveimap.settings.SettingsTreeGenerated
+import org.dlang.liveimap.settings.fastmailSetupRoute
+import org.dlang.liveimap.settings.gmailSetupRoute
+import org.dlang.liveimap.settings.editors.ProviderSetupScreen
 
 import androidx.compose.runtime.mutableStateMapOf
 import android.app.Activity
@@ -862,6 +866,9 @@ private fun LiveImapNavHostReady() {
                         focusMailbox = focusMailbox.value,
                         focusToken = focusToken.value,
                         onOpenDrawer = openDrawerState.value,
+                        onAddAccount = { openScreen("settings/setup") },
+                        onGmail = { openScreen(gmailSetupRoute) },
+                        onFastmail = { openScreen(fastmailSetupRoute) },
                     )
     }
     androidx.activity.compose.BackHandler(enabled = zoom != null) {
@@ -929,6 +936,15 @@ private fun LiveImapNavHostReady() {
                         onBack = { leaveLayer() },
                     )
                 }
+                gmailSetupRoute, fastmailSetupRoute -> ProviderSetupScreen(
+                    provider = if (screenKey == gmailSetupRoute) MailProvider.Gmail else MailProvider.Fastmail,
+                    onDone = {
+                        mailStack = drawerMailbox(mailStack, "INBOX")
+                        navController.navigate("index/${Uri.encode("INBOX")}") {
+                            popUpTo(0) { inclusive = true }
+                        }
+                    },
+                )
                 "settings/setup" -> org.dlang.liveimap.settings.editors.SetupGuide(
                     onDone = {
                         mailStack = drawerMailbox(mailStack, "INBOX")
@@ -1106,6 +1122,8 @@ private fun LiveImapNavHostReady() {
                     focusToken = focusToken.value,
                     onOpenDrawer = openDrawerState.value,
                     onAddAccount = { openScreen("settings/setup") },
+                    onGmail = { openScreen(gmailSetupRoute) },
+                    onFastmail = { openScreen(fastmailSetupRoute) },
                     onOpenAbout = { openScreen("about") },
                     onOpenSettings = { openScreen("settings") },
                 )
@@ -1305,6 +1323,8 @@ private fun LiveImapNavHostReady() {
             composable("compose") { ScreenLayerPage("compose") }
             composable("unsent") { ScreenLayerPage("unsent") }
             composable("settings/setup") { ScreenLayerPage("settings/setup") }
+            composable(gmailSetupRoute) { ScreenLayerPage(gmailSetupRoute) }
+            composable(fastmailSetupRoute) { ScreenLayerPage(fastmailSetupRoute) }
             composable(
                 route = "settings/setup?accountId={accountId}",
                 arguments = listOf(navArgument("accountId") { type = NavType.StringType; defaultValue = "" }),
@@ -2511,6 +2531,8 @@ private val exactScreenRoutes = setOf(
     "settings",
     "settings/accounts",
     "settings/setup",
+    gmailSetupRoute,
+    fastmailSetupRoute,
     "folderLists/expanded",
     "folderLists/views",
     "folderLists/starts",

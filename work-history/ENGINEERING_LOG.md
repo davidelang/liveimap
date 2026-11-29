@@ -4422,3 +4422,7 @@ Instrumented fakeimap cases call LibetpanMailSession, platformJmapMailSession, a
 - The index search field is a full-width row, and its buttons wrap below it.
 
 ## 2026-11-26 - SMTP password and Same as IMAP login hide unless SMTP login is required, and the password also hides when Same as IMAP login is on.
+
+## 2026-11-29 - Gmail and Fastmail setup
+
+- +gmail and +fastmail set up those accounts from an app password.

@@ -6,7 +6,7 @@ title: Setup
 
 ## Guided
 
-With no account yet, Add account opens the wizard. Guided setup is the email screen, the incoming server, and the sending server.
+With no account yet, Add account opens the wizard. Guided setup is the email screen, the incoming server, and the sending server. +gmail and +fastmail set those servers (imap.gmail.com and smtp.gmail.com, or imap.fastmail.com and smtp.fastmail.com) and ask for an app password.
 
 ![Email](images/phone/setup-email.jpg)
 

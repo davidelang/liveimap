@@ -249,6 +249,8 @@ fun FolderListScreen(
     onAddAccount: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
     onOpenSettings: () -> Unit = onAddAccount,
+    onGmail: () -> Unit = {},
+    onFastmail: () -> Unit = {},
 ) {
     val appContext = LocalContext.current.applicationContext
     val store = remember { DataStoreSettingsStore(appContext) }
@@ -270,7 +272,17 @@ fun FolderListScreen(
     if (id.isNullOrEmpty()) {
         // Fresh install: no account yet. Say so and offer setup instead of an empty screen (seen on a Boox).
         if (noAccounts && accountChecked) {
-            NoAccountYet(onAddAccount, onOpenDrawer, onOpenUnsent, onCustomize, onOpenHelp, onOpenAbout, onOpenSettings)
+            NoAccountYet(
+                onAddAccount,
+                onGmail,
+                onFastmail,
+                onOpenDrawer,
+                onOpenUnsent,
+                onCustomize,
+                onOpenHelp,
+                onOpenAbout,
+                onOpenSettings,
+            )
         }
         return
     }
@@ -1309,6 +1321,8 @@ private fun FolderRowDialogs() = Unit
 @androidx.compose.runtime.Composable
 private fun NoAccountYet(
     onAddAccount: () -> Unit,
+    onGmail: () -> Unit,
+    onFastmail: () -> Unit,
     onOpenDrawer: (() -> Unit)?,
     onOpenUnsent: () -> Unit,
     onCustomize: () -> Unit,
@@ -1372,6 +1386,12 @@ private fun NoAccountYet(
             )
             androidx.compose.material3.Button(onClick = onAddAccount, modifier = Modifier.padding(top = 16.dp)) {
                 Text(S("Add account"))
+            }
+            TextButton(onClick = onGmail) {
+                Text(S("+gmail"))
+            }
+            TextButton(onClick = onFastmail) {
+                Text(S("+fastmail"))
             }
         }
     }

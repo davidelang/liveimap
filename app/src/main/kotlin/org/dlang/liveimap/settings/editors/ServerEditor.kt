@@ -3,6 +3,8 @@ import org.dlang.liveimap.i18n.S
 import org.dlang.liveimap.i18n.P
 
 import org.dlang.liveimap.settings.*
+import org.dlang.liveimap.settings.fastmailSetupRoute
+import org.dlang.liveimap.settings.gmailSetupRoute
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ContentResolver
@@ -323,6 +325,8 @@ internal fun ServerEditor(node: TreeNode.Group, depth: Int, walk: SettingsWalk) 
                     walk.onNavigate("settings/account/_")
                 }
             },
+            onGmail = { walk.onNavigate(gmailSetupRoute) },
+            onFastmail = { walk.onNavigate(fastmailSetupRoute) },
             deletingName = editor.deleteName,
             deleteError = accountDeleteError(editor),
             onRetryDelete = { editor.retryDelete() },

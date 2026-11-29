@@ -113,6 +113,7 @@ fun testAccountProbes(
     smtpPassword: String,
     session: MailSession? = null,
     onDraft: ((Settings) -> Unit)? = null,
+    onImap: (suspend (MailSession) -> Unit)? = null,
 ): AccountProbes {
     val credentials = AccountCredentials(candidate, password, smtpPassword)
     val app = org.dlang.liveimap.LiveImapApplication.context
@@ -156,6 +157,7 @@ fun testAccountProbes(
         imapLogin = {
             try {
                 ensureOpen()
+                onImap?.invoke(live)
             } finally {
                 if (!smtpWillRun) closeProbe()
             }
