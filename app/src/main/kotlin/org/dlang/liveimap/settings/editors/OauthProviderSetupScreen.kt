@@ -97,16 +97,18 @@ fun OauthProviderSetupScreen(
         if (report.isNotEmpty()) Text(report)
         if (busy) Text(S("Testing…", name = "setup_testing"))
         if (waiting && !busy) Text(S("Waiting for the browser…"))
+        val needEmail = S("Enter the email address for this account.")
+        val noClient = S("Sign in is not available until a client ID is set.")
         TextButton(
             onClick = {
                 if (busy) return@TextButton
                 val settings = if (google) googleOauthAccount(email) else microsoftOauthAccount(email)
                 if (settings.email.isEmpty()) {
-                    report = S("Enter the email address for this account.")
+                    report = needEmail
                     return@TextButton
                 }
                 if (settings.oauthClientId.isBlank()) {
-                    report = S("Sign in is not available until a client ID is set.")
+                    report = noClient
                     return@TextButton
                 }
                 scope.launch {
