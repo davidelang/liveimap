@@ -411,11 +411,14 @@ private fun tokenFields(settings: Settings, secret: String?, extra: List<Pair<St
     return fields
 }
 
+/** Stored redirect, or the custom-scheme default when the account has none. */
+fun Settings.browserRedirectUri(): String = oauthRedirectUri.ifBlank { OAUTH_REDIRECT_URI }
+
 fun authorizationCodeBody(settings: Settings, code: String, verifier: String, secret: String?): String {
     val fields = mutableListOf(
         "grant_type" to "authorization_code",
         "code" to code,
-        "redirect_uri" to OAUTH_REDIRECT_URI,
+        "redirect_uri" to settings.browserRedirectUri(),
         "client_id" to settings.oauthClientId,
         "code_verifier" to verifier,
     )
@@ -702,11 +705,29 @@ fun prepareBrowserSignIn(
     return authorizationUrl(
         settings.oauthAuthorizationEndpoint,
         settings.oauthClientId,
-        OAUTH_REDIRECT_URI,
+        settings.browserRedirectUri(),
         pkceS256(verifier),
         state,
         settings.oauthScopes,
     )
+}
+
+/** Google will not return a refresh token unless access_type is offline. login_hint is the address the user typed. */
+fun oauthBrowserQueryExtras(settings: Settings): List<Pair<String, String>> {
+    val extra = ArrayList<Pair<String, String>>()
+    if (settings.email.isNotBlank()) extra += "login_hint" to settings.email.trim()
+    if (settings.oauthAuthorizationEndpoint.startsWith("https://accounts.google.com/")) {
+        extra += "access_type" to "offline"
+        extra += "prompt" to "consent"
+    }
+    return extra
+}
+
+/** Custom scheme, or the https App Link on liveimap.lang.hm. Any other URL is rejected. */
+fun oauthRedirectAccepted(scheme: String?, host: String?, path: String?): Boolean {
+    if (path != "/oauth2redirect") return false
+    if (scheme == "com.davidlang.liveimap") return true
+    return scheme == "https" && host.equals("liveimap.lang.hm", ignoreCase = true)
 }
 
 data class RedirectResult(val accountId: String?, val wroteToken: Boolean, val clearedPending: Boolean, val error: String?)

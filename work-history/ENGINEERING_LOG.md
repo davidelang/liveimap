@@ -4426,3 +4426,7 @@ Instrumented fakeimap cases call LibetpanMailSession, platformJmapMailSession, a
 ## 2026-11-29 - Gmail and Fastmail setup
 
 - +gmail and +fastmail set up those accounts from an app password.
+
+## 2026-11-30 - Google and Microsoft sign-in
+
+- Google and Microsoft sign-in use a built-in client ID, and the button stays hidden while that ID is blank.

@@ -99,11 +99,12 @@ internal fun openResultAfterPlusFallback(first: OpenResult, opened: OpenResult):
     return opened
 }
 
-/** Settings for an SMTP probe that has not opened IMAP. */
+/** Settings for an SMTP probe that has not opened IMAP. [oauthAccess] is set only before the account exists. */
 internal class SmtpProbeMaterial(
     val settings: Settings,
     val password: String,
     val smtpPassword: String,
+    val oauthAccess: String? = null,
 )
 
 /** One open or stage: the handle, the TLS line, and the failure, together. */
@@ -2756,7 +2757,7 @@ class LibetpanMailSession(
     private fun smtpSecret(acct: Settings, ownSmtpPassword: String?, imapPassword: String?): Pair<String, String> {
         if (acct.smtpNoAuth == SmtpNoAuth.On) return "" to ""
         if (acct.accountAuth == "oauth2" && acct.smtpSameAsImap) {
-            val token = try {
+            val token = smtpProbe?.oauthAccess?.takeIf { it.isNotEmpty() } ?: try {
                 org.dlang.liveimap.oauth.OauthBridge.accessOrThrow(context, accountId, acct)
             } catch (error: Exception) {
                 throw MailFailure(error.message ?: "Sign in again")

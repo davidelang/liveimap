@@ -6,7 +6,7 @@ title: Setup
 
 ## Guided
 
-With no account yet, Add account opens the wizard. Guided setup is the email screen, the incoming server, and the sending server. +gmail and +fastmail set those servers (imap.gmail.com and smtp.gmail.com, or imap.fastmail.com and smtp.fastmail.com) and ask for an app password.
+With no account yet, Add account opens the wizard. Guided setup is the email screen, the incoming server, and the sending server. +gmail and +fastmail set those servers (imap.gmail.com and smtp.gmail.com, or imap.fastmail.com and smtp.fastmail.com) and ask for an app password. Sign in with Google opens Google's sign-in page and is absent until a client ID is set. Sign in with Microsoft opens Microsoft's sign-in page and is absent until a client ID is set.
 
 ![Email](images/phone/setup-email.jpg)
 

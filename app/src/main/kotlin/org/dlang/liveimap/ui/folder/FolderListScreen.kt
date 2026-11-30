@@ -251,6 +251,8 @@ fun FolderListScreen(
     onOpenSettings: () -> Unit = onAddAccount,
     onGmail: () -> Unit = {},
     onFastmail: () -> Unit = {},
+    onGoogle: () -> Unit = {},
+    onMicrosoft: () -> Unit = {},
 ) {
     val appContext = LocalContext.current.applicationContext
     val store = remember { DataStoreSettingsStore(appContext) }
@@ -276,6 +278,8 @@ fun FolderListScreen(
                 onAddAccount,
                 onGmail,
                 onFastmail,
+                onGoogle,
+                onMicrosoft,
                 onOpenDrawer,
                 onOpenUnsent,
                 onCustomize,
@@ -1323,6 +1327,8 @@ private fun NoAccountYet(
     onAddAccount: () -> Unit,
     onGmail: () -> Unit,
     onFastmail: () -> Unit,
+    onGoogle: () -> Unit,
+    onMicrosoft: () -> Unit,
     onOpenDrawer: (() -> Unit)?,
     onOpenUnsent: () -> Unit,
     onCustomize: () -> Unit,
@@ -1392,6 +1398,16 @@ private fun NoAccountYet(
             }
             TextButton(onClick = onFastmail) {
                 Text(S("+fastmail"))
+            }
+            if (org.dlang.liveimap.settings.oauthSignInButtonShown(org.dlang.liveimap.settings.GOOGLE_OAUTH_CLIENT_ID)) {
+                TextButton(onClick = onGoogle) {
+                    Text(S("Sign in with Google"))
+                }
+            }
+            if (org.dlang.liveimap.settings.oauthSignInButtonShown(org.dlang.liveimap.settings.MICROSOFT_OAUTH_CLIENT_ID)) {
+                TextButton(onClick = onMicrosoft) {
+                    Text(S("Sign in with Microsoft"))
+                }
             }
         }
     }

@@ -108,6 +108,60 @@ object OauthBridge {
             readToken = { readState(context, accountId) },
         )
 
+    /** Browser sign-in for a provider preset. The account does not exist yet. No client secret is sent. */
+    fun beginProviderSignIn(context: Context, provider: String, settings: Settings): String {
+        val url = prepareBrowserSignIn(
+            settings,
+            writePending = { pending -> OauthSetupHold.begin(context, provider, settings, pending) },
+            readToken = { null },
+        )
+        val extra = oauthBrowserQueryExtras(settings)
+        if (extra.isEmpty()) return url
+        return url + "&" + formBody(extra)
+    }
+
+    /**
+     * Completes a provider sign-in held outside any account. Null when the redirect is not that sign-in,
+     * so the caller falls through to the saved accounts.
+     */
+    fun completeSetupRedirect(context: Context, query: Map<String, String>): RedirectResult? {
+        val pending = OauthSetupHold.readPending(context) ?: return null
+        val state = query["state"].orEmpty()
+        if (pending.state != state) return null
+        val settings = OauthSetupHold.readSettings(context)
+        if (settings == null) {
+            OauthSetupHold.writeResult(context, null, "browser sign-in: state does not match")
+            return RedirectResult("setup", wroteToken = false, clearedPending = true, error = "browser sign-in: state does not match")
+        }
+        val code = query["code"].orEmpty()
+        if (code.isEmpty()) {
+            val error = query["error_description"]?.takeIf { it.isNotBlank() }
+                ?: query["error"]?.takeIf { it.isNotBlank() }
+                ?: "browser sign-in: code is missing"
+            OauthSetupHold.writeResult(context, null, error)
+            return RedirectResult("setup", wroteToken = false, clearedPending = true, error = error)
+        }
+        val grant = try {
+            postGrant(
+                settings.oauthTokenEndpoint,
+                authorizationCodeBody(settings, code, pending.verifier, null),
+                transport,
+                "token exchange",
+            )
+        } catch (error: OauthFailure) {
+            OauthSetupHold.writeResult(context, null, error.message)
+            return RedirectResult("setup", wroteToken = false, clearedPending = true, error = error.message)
+        }
+        if (grant.error != null || grant.access.isEmpty()) {
+            val error = "token exchange: ${grant.error ?: "no access token"}"
+            OauthSetupHold.writeResult(context, null, error)
+            return RedirectResult("setup", wroteToken = false, clearedPending = true, error = error)
+        }
+        val token = applyGrant(OauthTokenState(), grant.copy(refresh = grant.refresh), System.currentTimeMillis())
+        OauthSetupHold.writeResult(context, token, null)
+        return RedirectResult("setup", wroteToken = true, clearedPending = true, error = null)
+    }
+
     suspend fun signOut(context: Context, accountId: String, settings: Settings) {
         arm(context)
         val accounts = store(context)

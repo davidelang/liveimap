@@ -327,6 +327,8 @@ internal fun ServerEditor(node: TreeNode.Group, depth: Int, walk: SettingsWalk) 
             },
             onGmail = { walk.onNavigate(gmailSetupRoute) },
             onFastmail = { walk.onNavigate(fastmailSetupRoute) },
+            onGoogle = { walk.onNavigate(googleOauthSetupRoute) },
+            onMicrosoft = { walk.onNavigate(microsoftOauthSetupRoute) },
             deletingName = editor.deleteName,
             deleteError = accountDeleteError(editor),
             onRetryDelete = { editor.retryDelete() },

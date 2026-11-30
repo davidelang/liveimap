@@ -114,6 +114,7 @@ fun testAccountProbes(
     session: MailSession? = null,
     onDraft: ((Settings) -> Unit)? = null,
     onImap: (suspend (MailSession) -> Unit)? = null,
+    oauthAccess: String? = null,
 ): AccountProbes {
     val credentials = AccountCredentials(candidate, password, smtpPassword)
     val app = org.dlang.liveimap.LiveImapApplication.context
@@ -163,7 +164,7 @@ fun testAccountProbes(
             }
         },
         smtpLogin = {
-            LibetpanMailSession.smtpProbe = SmtpProbeMaterial(candidate, password, smtpPassword)
+            LibetpanMailSession.smtpProbe = SmtpProbeMaterial(candidate, password, smtpPassword, oauthAccess)
             try {
                 live.smtpLoginCheck()
             } finally {

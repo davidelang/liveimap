@@ -1,9 +1,13 @@
 package org.dlang.liveimap.ui
 import org.dlang.liveimap.i18n.S
 import org.dlang.liveimap.settings.MailProvider
+import org.dlang.liveimap.settings.OauthSignInProvider
 import org.dlang.liveimap.settings.SettingsTreeGenerated
 import org.dlang.liveimap.settings.fastmailSetupRoute
 import org.dlang.liveimap.settings.gmailSetupRoute
+import org.dlang.liveimap.settings.googleOauthSetupRoute
+import org.dlang.liveimap.settings.microsoftOauthSetupRoute
+import org.dlang.liveimap.settings.editors.OauthProviderSetupScreen
 import org.dlang.liveimap.settings.editors.ProviderSetupScreen
 
 import androidx.compose.runtime.mutableStateMapOf
@@ -869,6 +873,8 @@ private fun LiveImapNavHostReady() {
                         onAddAccount = { openScreen("settings/setup") },
                         onGmail = { openScreen(gmailSetupRoute) },
                         onFastmail = { openScreen(fastmailSetupRoute) },
+                        onGoogle = { openScreen(googleOauthSetupRoute) },
+                        onMicrosoft = { openScreen(microsoftOauthSetupRoute) },
                     )
     }
     androidx.activity.compose.BackHandler(enabled = zoom != null) {
@@ -938,6 +944,15 @@ private fun LiveImapNavHostReady() {
                 }
                 gmailSetupRoute, fastmailSetupRoute -> ProviderSetupScreen(
                     provider = if (screenKey == gmailSetupRoute) MailProvider.Gmail else MailProvider.Fastmail,
+                    onDone = {
+                        mailStack = drawerMailbox(mailStack, "INBOX")
+                        navController.navigate("index/${Uri.encode("INBOX")}") {
+                            popUpTo(0) { inclusive = true }
+                        }
+                    },
+                )
+                googleOauthSetupRoute, microsoftOauthSetupRoute -> OauthProviderSetupScreen(
+                    provider = if (screenKey == googleOauthSetupRoute) OauthSignInProvider.Google else OauthSignInProvider.Microsoft,
                     onDone = {
                         mailStack = drawerMailbox(mailStack, "INBOX")
                         navController.navigate("index/${Uri.encode("INBOX")}") {
@@ -1124,6 +1139,8 @@ private fun LiveImapNavHostReady() {
                     onAddAccount = { openScreen("settings/setup") },
                     onGmail = { openScreen(gmailSetupRoute) },
                     onFastmail = { openScreen(fastmailSetupRoute) },
+                    onGoogle = { openScreen(googleOauthSetupRoute) },
+                    onMicrosoft = { openScreen(microsoftOauthSetupRoute) },
                     onOpenAbout = { openScreen("about") },
                     onOpenSettings = { openScreen("settings") },
                 )
@@ -1325,6 +1342,8 @@ private fun LiveImapNavHostReady() {
             composable("settings/setup") { ScreenLayerPage("settings/setup") }
             composable(gmailSetupRoute) { ScreenLayerPage(gmailSetupRoute) }
             composable(fastmailSetupRoute) { ScreenLayerPage(fastmailSetupRoute) }
+            composable(googleOauthSetupRoute) { ScreenLayerPage(googleOauthSetupRoute) }
+            composable(microsoftOauthSetupRoute) { ScreenLayerPage(microsoftOauthSetupRoute) }
             composable(
                 route = "settings/setup?accountId={accountId}",
                 arguments = listOf(navArgument("accountId") { type = NavType.StringType; defaultValue = "" }),
@@ -2533,6 +2552,8 @@ private val exactScreenRoutes = setOf(
     "settings/setup",
     gmailSetupRoute,
     fastmailSetupRoute,
+    googleOauthSetupRoute,
+    microsoftOauthSetupRoute,
     "folderLists/expanded",
     "folderLists/views",
     "folderLists/starts",

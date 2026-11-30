@@ -17,7 +17,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import org.dlang.liveimap.accounts.parseAccountId
 import org.dlang.liveimap.settings.AccountChoice
+import org.dlang.liveimap.settings.GOOGLE_OAUTH_CLIENT_ID
+import org.dlang.liveimap.settings.MICROSOFT_OAUTH_CLIENT_ID
 import org.dlang.liveimap.settings.SettingsTreeGenerated
+import org.dlang.liveimap.settings.oauthSignInButtonShown
 import org.dlang.liveimap.ui.AlertDialog
 import org.dlang.liveimap.ui.TextButton
 
@@ -29,6 +32,8 @@ fun AccountListEditor(
     onAdd: () -> Unit,
     onGmail: () -> Unit = {},
     onFastmail: () -> Unit = {},
+    onGoogle: () -> Unit = {},
+    onMicrosoft: () -> Unit = {},
     deletingName: String? = null,
     deleteError: String? = null,
     onRetryDelete: () -> Unit = {},
@@ -66,6 +71,16 @@ fun AccountListEditor(
         }
         TextButton(onClick = onFastmail) {
             Text(S("+fastmail"))
+        }
+        if (oauthSignInButtonShown(GOOGLE_OAUTH_CLIENT_ID)) {
+            TextButton(onClick = onGoogle) {
+                Text(S("Sign in with Google"))
+            }
+        }
+        if (oauthSignInButtonShown(MICROSOFT_OAUTH_CLIENT_ID)) {
+            TextButton(onClick = onMicrosoft) {
+                Text(S("Sign in with Microsoft"))
+            }
         }
         if (deletingName != null) Text(S("Deleting %1\$s…", deletingName))
         if (deleteError != null) {

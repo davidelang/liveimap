@@ -20,14 +20,14 @@ class OauthRedirectActivity : Activity() {
 
     private fun accept(intent: Intent?) {
         val data = intent?.data
-        if (data == null || data.scheme != "com.davidlang.liveimap" || data.path != "/oauth2redirect") {
+        if (data == null || !oauthRedirectAccepted(data.scheme, data.host, data.path)) {
             finish()
             return
         }
         val query = LinkedHashMap<String, String>()
         for (name in data.queryParameterNames) query[name] = data.getQueryParameter(name).orEmpty()
         val result = try {
-            OauthBridge.completeBrowserRedirect(this, query)
+            OauthBridge.completeSetupRedirect(this, query) ?: OauthBridge.completeBrowserRedirect(this, query)
         } catch (error: Exception) {
             RedirectResult(null, wroteToken = false, clearedPending = false, error = error.message ?: "browser sign-in: failed")
         }
