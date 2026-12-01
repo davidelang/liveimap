@@ -12,7 +12,7 @@
 #     two branches. The fast-forward path and a one-sided edit do not run the
 #     merge driver, so versioncode_take_max enforces it after every successful path.
 #
-# Leaves merge UNCOMMITTED. Master finishes special files, then ./build_app --standard --test.
+# Leaves merge UNCOMMITTED. Master finishes special files, then ./build_app --standard --test --unit-test.
 #
 # Paths (in order):
 #   1) Fast-forward: merge-base(HEAD,branch)==HEAD → index-first from branch tip (no git merge)
@@ -457,7 +457,7 @@ POST-MERGE CHECK (do this before ./build_app):
   → must include feature paths (e.g. .kt), not ONLY ENGINEERING_LOG.md
   If only eng-log is staged → FAILED. Do not build_app. See docs/obsolete/MERGE_POSTMORTEM_IMPROVE_PUMP_CLASSIFICATION.md
 
-Next: complete the TODO and project-facts updates above → git status → ./build_app --standard --test (never --play)
+Next: complete the TODO and project-facts updates above → git status → ./build_app --standard --test --unit-test (never --play)
 ========================================================================
 EOF
 
@@ -465,5 +465,5 @@ if [ "$merge_rc" -ne 0 ]; then
   echo "merge-branch-into-master: FAILED (rc=$merge_rc)" >&2
   exit "$merge_rc"
 fi
-echo "merge-branch-into-master: staged (no commit). Complete special files, then ./build_app --standard --test." >&2
+echo "merge-branch-into-master: staged (no commit). Complete special files, then ./build_app --standard --test --unit-test." >&2
 exit 0
