@@ -132,27 +132,36 @@ android {
         targetSdk = 36
         versionCode = versionBase * 10          // each abi flavor sets its own digit below
         val described = providers.exec {
-            // versionName: the build kit's commit-only rule (android-build-info version-name);
+            // versionName: the build kit's rule (android-build-info version-name): git describe of the
+            // newest commit that changed a build input, so docs/TODO/recipe-only commits keep the name;
             // the same on any branch, detached, after a merge and in F-Droid's clone.
             workingDir = project.rootDir
             isIgnoreExitValue = true
-            commandLine("git", "describe", "--always", "--abbrev=9", "--exclude", "*+*", "--exclude", "*-start")
+            commandLine("python3", "android-build-info", "version-name")
         }
         val describeResult = described.result.get()
         if (describeResult.exitValue != 0) {
             val describeErr = described.standardError.asText.get().trim()
-            error("versionName: git describe failed" + if (describeErr.isEmpty()) "" else "\n$describeErr")
+            error("versionName: android-build-info version-name failed" + if (describeErr.isEmpty()) "" else "\n$describeErr")
         }
         val rawVersion = described.standardOutput.asText.get().trim()
         if (rawVersion.isEmpty()) {
-            error("versionName: git describe printed nothing")
+            error("versionName: android-build-info version-name printed nothing")
         }
         versionName = rawVersion
-        val gitCommit = providers.exec {
+        // The commit versionName is described from (not HEAD), so a no-build commit leaves BuildConfig alone.
+        val sourced = providers.exec {
             workingDir = project.rootDir
-            commandLine("git", "rev-parse", "HEAD")
             isIgnoreExitValue = true
-        }.standardOutput.asText.orNull?.trim().orEmpty()
+            commandLine("python3", "android-build-info", "version-source")
+        }
+        if (sourced.result.get().exitValue != 0) {
+            error("GIT_COMMIT: android-build-info version-source failed\n" + sourced.standardError.asText.get().trim())
+        }
+        val gitCommit = sourced.standardOutput.asText.get().trim()
+        if (gitCommit.isEmpty()) {
+            error("GIT_COMMIT: android-build-info version-source printed nothing")
+        }
         buildConfigField("String", "GIT_COMMIT", "\"$gitCommit\"")
         manifestPlaceholders["gitCommit"] = gitCommit
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
