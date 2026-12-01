@@ -131,14 +131,22 @@ android {
         minSdk = 23
         targetSdk = 36
         versionCode = versionBase * 10          // each abi flavor sets its own digit below
-        val rawVersion = providers.exec {
+        val described = providers.exec {
+            // versionName: the build kit's commit-only rule (android-build-info version-name);
+            // the same on any branch, detached, after a merge and in F-Droid's clone.
             workingDir = project.rootDir
-            commandLine(
-                "bash",
-                "-c",
-                "BRANCH_NAME=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo 'HEAD') && (git describe --tags --match \"${'$'}{BRANCH_NAME}-start\" 2>/dev/null || git describe --always 2>/dev/null || echo 'dev')"
-            )
-        }.standardOutput.asText.orNull?.trim() ?: "dev"
+            isIgnoreExitValue = true
+            commandLine("git", "describe", "--always", "--abbrev=9", "--exclude", "*+*", "--exclude", "*-start")
+        }
+        val describeResult = described.result.get()
+        if (describeResult.exitValue != 0) {
+            val describeErr = described.standardError.asText.get().trim()
+            error("versionName: git describe failed" + if (describeErr.isEmpty()) "" else "\n$describeErr")
+        }
+        val rawVersion = described.standardOutput.asText.get().trim()
+        if (rawVersion.isEmpty()) {
+            error("versionName: git describe printed nothing")
+        }
         versionName = rawVersion
         val gitCommit = providers.exec {
             workingDir = project.rootDir
