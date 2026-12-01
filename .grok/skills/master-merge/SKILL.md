@@ -23,7 +23,7 @@ disable-model-invocation: true
 ## Merge
 0. Stacked wrappers: `build_app`, `deploy` and similar wrappers (e.g. `ve-resolve-orch`) on master carry several independent layered fixes. Merge them hunk by hunk; never wholesale-restore one from a single SHA or take one side whole.
 1. Run `python3 $SANDBOX/audit_merge.py <branch>` if it exists.
-2. Run `./orch/install-merge-drivers.sh`, then `./orch/merge-branch-into-master.sh <branch>` from the master worktree.
+2. Run `./orch/install-merge-drivers.sh`, then `./orch/merge-branch-into-master.sh <branch>` from the master worktree. If either fails, stop: `STATUS: BLOCKED <command>: <error> (<path>)`. Never edit, copy, patch, or sed them, and never run a modified version.
 3. `ENGINEERING_LOG.md`: the ve-englog driver appends the branch tail via `./orch/append-to-engineering-log`. Never take the branch file. The log is a normal file; do not mark it append-only.
 4. `TODO.md` and `project-facts.md`: master's version stays (ve-special-ours). Then apply the branch delta with `./orch/todo-close` / `./orch/todo-append` and by editing facts by hand. Review TODO items the branch touched or made stale, and update them here: tick the item done with a note, reword it, or remove it (or a direct edit when closing is not the right change). A stale or open TODO is never by itself a reason to refuse or block a merge. Only something that makes the merged result wrong blocks a merge; a fixable item is fixed in place rather than reported as a blocker.
    **Before changing any Testing section (project-wide or `## Worktree:`) of `project-facts.md`, ask David and wait.**

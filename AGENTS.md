@@ -13,6 +13,7 @@ This is the law for every agent and tool. Your role card comes from the launcher
 - A missing path, a path outside this checkout (the sandbox counts as inside), or a plan file outside this repo is a question. Wait for the answer.
 - Every commit is authored by David. Never infer a role or ownership from a commit author.
 - A denial on a path your role may not write is the rules working: do your role's job instead (a planner writes the change into a plan). Only when a path your role should write is blocked: stop and report the command, the error, the path, and the user. Never work around a denial.
+- If a command a rule or skill tells you to run fails, stop and report `STATUS: BLOCKED` with the command, the error, and the path. Never edit, copy, patch, or sed it, and never run a modified version.
 
 ## Commits, tags, deploy
 - A change is not complete until it is committed via this checkout's `project-facts.md` **Commit** path (normally commit before building, or commit the changes directly when **Build** is `none`). Do not stop with uncommitted changes and call the work done.
