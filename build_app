@@ -1637,11 +1637,19 @@ trap stop_gradle_daemon EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+# Kotlin compiles inside the Gradle daemon (in-process: no Kotlin daemon writing under
+# ~/.local/share/kotlin). Plain in-process Kotlin has no incremental compilation: every compile
+# task rebuilt every class (and its caches under app/build/kotlin stayed empty), so any change
+# that touched BuildConfig recompiled the whole app once per variant. runViaBuildToolsApi runs
+# that in-process compiler through Kotlin's Build Tools API, which does compile incrementally
+# (VE: 175 of 1371 classes instead of all; a docs-only build 2m05s instead of 5m11s). A Kotlin
+# plugin without it ignores the property.
 GRADLE_BASE=( ./gradlew --daemon "${DAEMON_PROPS[@]}" --no-configuration-cache
   --init-script "$GRADLE_USER_HOME/test-tmpdir.init.gradle"
   -Pandroid.aapt2FromMavenOverride="$_AAPT2"
   -Pkotlin.compiler.execution.strategy=in-process
-  -Dkotlin.compiler.execution.strategy=in-process )
+  -Dkotlin.compiler.execution.strategy=in-process
+  -Pkotlin.compiler.runViaBuildToolsApi=true )
 
 # Post-build permission repair for this worktree only (not orch caches). Runs after every
 # gradle invocation, successful or not, on what the build produces and nothing else:
