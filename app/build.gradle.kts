@@ -113,6 +113,9 @@ val i18nLocales = listOf(
     "zu"
 )
 
+// Debug keystore only. Release has no signing config; an unset value must not stop configuration.
+val androidUserHome = System.getenv("ANDROID_USER_HOME")
+
 android {
     namespace = "com.davidlang.liveimap"
     compileSdk = 36
@@ -170,19 +173,23 @@ android {
         // Replaces the default pattern. settings-tree.json stays a build input and is not in the APK.
         ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~:!settings-tree.json"
     }
-    val androidUserHome = System.getenv("ANDROID_USER_HOME")
-        ?: error("ANDROID_USER_HOME unset; run ./build_app (sets worktree .android-shared)")
-    signingConfigs {
-        getByName("debug") {
-            storeFile = file("$androidUserHome/debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+    if (androidUserHome != null) {
+        signingConfigs {
+            getByName("debug") {
+                storeFile = file("$androidUserHome/debug.keystore")
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
         }
     }
     buildTypes {
         getByName("debug") {
-            signingConfig = signingConfigs.getByName("debug")
+            if (androidUserHome != null) {
+                signingConfig = signingConfigs.getByName("debug")
+            } else {
+                signingConfig = null
+            }
         }
         release {
             // F20: R8 shrinking and resource shrinking; JNI and reflection entry points in proguard-rules.pro.
@@ -216,6 +223,23 @@ android {
 // The play flavor is for the release bundle only; debug builds stay one APK per ABI.
 androidComponents {
     beforeVariants(selector().withFlavor("abi" to "play").withBuildType("debug")) { it.enable = false }
+}
+
+// Configuration stays up when the variable is unset. A debug task still fails with the same text,
+// before it can open a keystore.
+if (androidUserHome == null) {
+    val requireAndroidUserHomeForDebug = tasks.register("requireAndroidUserHomeForDebug") {
+        doFirst {
+            error("ANDROID_USER_HOME unset; run ./build_app (sets worktree .android-shared)")
+        }
+    }
+    tasks.configureEach {
+        val debugVariant = name.contains("Arm64Debug") || name.contains("X86_64Debug") ||
+            name.contains("Armv7Debug") || name.contains("PlayDebug")
+        if (debugVariant) {
+            dependsOn(requireAndroidUserHomeForDebug)
+        }
+    }
 }
 
 // org/dlang FindClass literals, plus BuildConfig, must survive arm64 R8.

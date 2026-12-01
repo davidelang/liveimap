@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Delete the committed static archives, rebuild libfastjson then libetpan, and
+# copy the new archives to the paths CMake already links. Not used by ./build_app.
+# Does not git rm and does not run Gradle.
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "$0")" && pwd)
+
+find "$ROOT/third_party/libetpan/artifact" "$ROOT/third_party/libfastjson/artifact" \
+  -type f -name '*.a' -delete
+
+"$ROOT/third_party/libfastjson/build"
+"$ROOT/third_party/libetpan/build"
+
+install_one() {
+  local lib="$1" from="$2" path="$3"
+  local src dest
+  case "$from" in
+    /*|*..*) echo "rebuild-native-archives: refusing from=$from" >&2; exit 1 ;;
+  esac
+  case "$path" in
+    /*|*..*) echo "rebuild-native-archives: refusing path=$path" >&2; exit 1 ;;
+  esac
+  src="$ROOT/third_party/$lib/$from"
+  dest="$ROOT/third_party/$lib/$path"
+  if [[ ! -f "$src" ]]; then
+    echo "rebuild-native-archives: missing $src" >&2
+    exit 1
+  fi
+  mkdir -p "$(dirname "$dest")"
+  rm -f -- "$dest"
+  cp -f -- "$src" "$dest"
+}
+
+copy_pin() {
+  local lib="$1"
+  local pin="$ROOT/third_party/$lib/libpin.toml"
+  local path="" from="" line
+  flush() {
+    if [[ -n "$path" && -n "$from" ]]; then
+      install_one "$lib" "$from" "$path"
+    fi
+    path=""
+    from=""
+  }
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line%%#*}"
+    line="${line#"${line%%[![:space:]]*}"}"
+    line="${line%"${line##*[![:space:]]}"}"
+    [[ -z "$line" ]] && continue
+    if [[ "$line" == "[[artifact]]" ]]; then
+      flush
+      continue
+    fi
+    if [[ "$line" =~ ^path[[:space:]]*=[[:space:]]*\"([^\"]+)\" ]]; then
+      path="${BASH_REMATCH[1]}"
+    elif [[ "$line" =~ ^from[[:space:]]*=[[:space:]]*\"([^\"]+)\" ]]; then
+      from="${BASH_REMATCH[1]}"
+    fi
+  done < "$pin"
+  flush
+}
+
+copy_pin libfastjson
+copy_pin libetpan

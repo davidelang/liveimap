@@ -4430,3 +4430,7 @@ Instrumented fakeimap cases call LibetpanMailSession, platformJmapMailSession, a
 ## 2026-11-30 - Google and Microsoft sign-in
 
 - Google and Microsoft sign-in use a built-in client ID, and the button stays hidden while that ID is blank.
+
+## 2026-12-01 - Release configure without ANDROID_USER_HOME
+
+- A release build configures without ANDROID_USER_HOME, and a separate script rebuilds the native archives.
