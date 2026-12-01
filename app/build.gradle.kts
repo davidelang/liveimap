@@ -116,6 +116,13 @@ val i18nLocales = listOf(
 // Debug keystore only. Release has no signing config; an unset value must not stop configuration.
 val androidUserHome = System.getenv("ANDROID_USER_HOME")
 
+// versionCode policy (orchestration-example android-gradle kit): app/versionCode.txt is the
+// base; store versionCode = base*10 + digit (0 Play AAB, 1 armeabi-v7a, 2 arm64-v8a,
+// 3 x86_64, 4-9 reserved). ./build_app --play sets the base from Play and commits it.
+// A missing or non-numeric file fails the build.
+val versionBase = file("versionCode.txt").readText().trim().toInt()
+require(versionBase in 1..210_000_000) { "app/versionCode.txt base $versionBase is out of range" }
+
 android {
     namespace = "com.davidlang.liveimap"
     compileSdk = 36
@@ -123,9 +130,7 @@ android {
         applicationId = "com.davidlang.liveimap"
         minSdk = 23
         targetSdk = 36
-        // Must increase on every Play upload: raise app/versionCode.txt before each ./build_app --play.
-        // A missing or non-numeric file fails the build.
-        versionCode = file("versionCode.txt").readText().trim().toInt()
+        versionCode = versionBase * 10          // each abi flavor sets its own digit below
         val rawVersion = providers.exec {
             workingDir = project.rootDir
             commandLine(
@@ -145,26 +150,30 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // One APK per device ABI (as VehicleExpenses): app-arm64-<type>.apk for the Pixels, app-x86_64-<type>.apk
-    // for the emulator. Every ABI shares the versionCode from app/versionCode.txt.
+    // for the emulator.
     flavorDimensions += "abi"
     productFlavors {
         create("arm64") {
             dimension = "abi"
             ndk { abiFilters += "arm64-v8a" }
+            versionCode = versionBase * 10 + 2
         }
         create("x86_64") {
             dimension = "abi"
             ndk { abiFilters += "x86_64" }
+            versionCode = versionBase * 10 + 3
         }
         create("armv7") {
             dimension = "abi"
             ndk { abiFilters += "armeabi-v7a" }
+            versionCode = versionBase * 10 + 1
         }
         // Play bundle only (./build_app --play runs bundlePlayRelease): every shipped ABI in one
         // AAB; Play delivers per-device splits. Its debug variant is disabled below.
         create("play") {
             dimension = "abi"
             ndk { abiFilters += listOf("arm64-v8a", "x86_64", "armeabi-v7a") }
+            versionCode = versionBase * 10
         }
     }
     androidResources {
