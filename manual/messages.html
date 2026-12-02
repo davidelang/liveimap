@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Messages</title>
+<style>
+    :root { color-scheme: light dark; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; line-height: 1.5;
+      max-width: 52rem; margin: 0 auto; padding: 1rem 1.25rem 3rem; color: #111; background: #fafafa; }
+    @media (prefers-color-scheme: dark) {
+      body { color: #eee; background: #121212; } a { color: #8ab4f8; }
+      th, td { border-color: #444; } code { background: #2a2a2a; } pre { background: #1e1e1e; }
+      h2 { border-bottom-color: #444; } }
+    h1, h2, h3 { line-height: 1.25; } h1 { font-size: 1.75rem; }
+    h2 { font-size: 1.35rem; margin-top: 2rem; border-bottom: 1px solid #ccc; padding-bottom: .25rem; }
+    table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: .95rem; }
+    th, td { border: 1px solid #ccc; padding: .4rem .55rem; vertical-align: top; }
+    th { background: rgba(0,0,0,.05); text-align: left; }
+    code { font-size: .9em; padding: .1em .3em; border-radius: 4px; background: #eee; }
+    pre { padding: .75rem; overflow: auto; border-radius: 8px; background: #f0f0f0; }
+    pre code { background: transparent; padding: 0; }
+    img { max-width: 100%; height: auto; border: 1px solid #333; border-radius: 8px; margin: 12px 0; }
+    hr { border: none; border-top: 1px solid #ccc; margin: 1.5rem 0; }
+    ul, ol { padding-left: 1.4rem; } .langs { font-size: .9rem; margin-bottom: 1rem; }
+</style>
+</head>
+<body>
+<h1 id="messages">Messages</h1>
+<p>Open a folder to see its messages. The title is the folder name. The line under it is the sort, such as Arrival, Newest. There is no picture of an open message.</p>
+<h2 id="back">Back</h2>
+<p>Back returns to the folder list.</p>
+<h2 id="search">Search</h2>
+<p>Search is this folder. Subject is first. Full text is a separate, slower search. Advanced search can ask the server for a fuzzy match when the server advertises <code>SEARCH=FUZZY</code>, and the switch stays off when it does not.</p>
+<h2 id="sort">Sort</h2>
+<p>Sort changes the order of this folder. The choice lasts until the app is left. The usual sort is under Folders in Settings. The Sort menu also holds Expunge, Select all, Folder info, Jump to number, Next unread, Mark all read, and Customize toolbar. Large-folder asks default to <code>-1</code> (never ask); <code>0</code> always asks. Those asks cover a sort, a thread, a body or full-text search, and a client-side fallback.</p>
+<h2 id="filter">Filter</h2>
+<p>Filter shows one kind of message, such as new or deleted.</p>
+<h2 id="refresh">Refresh</h2>
+<p>Refresh loads this folder again.</p>
+<h2 id="more">More</h2>
+<p>When messages are selected, More holds the rest of the selection actions. Those overflow commands can sit on the toolbar.</p>
+<h2 id="compose">Compose</h2>
+<p>Compose starts a new message.</p>
+</body>
+</html>

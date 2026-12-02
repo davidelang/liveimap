@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Setup</title>
+<style>
+    :root { color-scheme: light dark; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; line-height: 1.5;
+      max-width: 52rem; margin: 0 auto; padding: 1rem 1.25rem 3rem; color: #111; background: #fafafa; }
+    @media (prefers-color-scheme: dark) {
+      body { color: #eee; background: #121212; } a { color: #8ab4f8; }
+      th, td { border-color: #444; } code { background: #2a2a2a; } pre { background: #1e1e1e; }
+      h2 { border-bottom-color: #444; } }
+    h1, h2, h3 { line-height: 1.25; } h1 { font-size: 1.75rem; }
+    h2 { font-size: 1.35rem; margin-top: 2rem; border-bottom: 1px solid #ccc; padding-bottom: .25rem; }
+    table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: .95rem; }
+    th, td { border: 1px solid #ccc; padding: .4rem .55rem; vertical-align: top; }
+    th { background: rgba(0,0,0,.05); text-align: left; }
+    code { font-size: .9em; padding: .1em .3em; border-radius: 4px; background: #eee; }
+    pre { padding: .75rem; overflow: auto; border-radius: 8px; background: #f0f0f0; }
+    pre code { background: transparent; padding: 0; }
+    img { max-width: 100%; height: auto; border: 1px solid #333; border-radius: 8px; margin: 12px 0; }
+    hr { border: none; border-top: 1px solid #ccc; margin: 1.5rem 0; }
+    ul, ol { padding-left: 1.4rem; } .langs { font-size: .9rem; margin-bottom: 1rem; }
+</style>
+</head>
+<body>
+<h1 id="setup">Setup</h1>
+<h2 id="guided">Guided</h2>
+<p>With no account yet, Add account opens the wizard. Guided setup is the email screen, the incoming server, and the sending server. +gmail and +fastmail set those servers (imap.gmail.com and smtp.gmail.com, or imap.fastmail.com and smtp.fastmail.com) and ask for an app password. Sign in with Google opens Google's sign-in page and is absent until a client ID is set. Sign in with Microsoft opens Microsoft's sign-in page and is absent until a client ID is set.</p>
+<p>The example is the test account <code>liveimap@10.2.3.133</code>. The password is <code>liveimap-test</code>. There is no hostname and no personal name. Full name stays blank. The username is <code>liveimap</code>. IMAP is <code>10.2.3.133</code> port 20000. SMTP is <code>10.0.0.1</code> port 25. TLS is off, a clear-text password is allowed, and there is no SMTP login. The folders and the inbox are the corpus in the <code>cyrus-3137</code> image.</p>
+<p>Finish on the wizard would leave TLS implicit, so the account is saved from Advanced after those rows are set. The walk does not tap Test or Finish. The account can be saved without delivering a message.</p>
+<h2 id="advanced">Advanced</h2>
+<p>When an account is already on the phone, Add account opens the advanced editor and skips the wizard. With no account yet, Advanced on the wizard opens the same editor and does not create the account until Save.</p>
+<p>On that editor, before Save: IMAP host <code>10.2.3.133</code>, IMAP port 20000, TLS None, Allow a clear-text password on, SMTP host <code>10.0.0.1</code>, SMTP port 25, SMTP TLS None, and No SMTP login. Save is what stores the account.</p>
+</body>
+</html>

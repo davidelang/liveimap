@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Layout</title>
+<style>
+    :root { color-scheme: light dark; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; line-height: 1.5;
+      max-width: 52rem; margin: 0 auto; padding: 1rem 1.25rem 3rem; color: #111; background: #fafafa; }
+    @media (prefers-color-scheme: dark) {
+      body { color: #eee; background: #121212; } a { color: #8ab4f8; }
+      th, td { border-color: #444; } code { background: #2a2a2a; } pre { background: #1e1e1e; }
+      h2 { border-bottom-color: #444; } }
+    h1, h2, h3 { line-height: 1.25; } h1 { font-size: 1.75rem; }
+    h2 { font-size: 1.35rem; margin-top: 2rem; border-bottom: 1px solid #ccc; padding-bottom: .25rem; }
+    table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: .95rem; }
+    th, td { border: 1px solid #ccc; padding: .4rem .55rem; vertical-align: top; }
+    th { background: rgba(0,0,0,.05); text-align: left; }
+    code { font-size: .9em; padding: .1em .3em; border-radius: 4px; background: #eee; }
+    pre { padding: .75rem; overflow: auto; border-radius: 8px; background: #f0f0f0; }
+    pre code { background: transparent; padding: 0; }
+    img { max-width: 100%; height: auto; border: 1px solid #333; border-radius: 8px; margin: 12px 0; }
+    hr { border: none; border-top: 1px solid #ccc; margin: 1.5rem 0; }
+    ul, ol { padding-left: 1.4rem; } .langs { font-size: .9rem; margin-bottom: 1rem; }
+</style>
+</head>
+<body>
+<h1 id="layout">Layout</h1>
+<p>Settings, Layout opens Custom panel layout.</p>
+<p>The chips are the one layout used when no rule matches. Automatic is one panel of the top layer. The factory layouts are Automatic, Index beside message, List above message, Folder tree pinned, and Drawer pinned.</p>
+<p>Tap a panel, then split it side by side or top and bottom, remove it, or choose what it shows.</p>
+<p>Restore defaults puts the five factory layouts back and leaves custom layouts.</p>
+<ul>
+<li>adds a rule: one criterion, then one of those layouts. The criteria are Portrait, Landscape, Upright, Turned left, Upside down, Turned right, and External display. The rules are a list. Move earlier changes which rule is first. Remove rule deletes that row. The most specific matching rule wins. External display beats a rotation. A rotation beats Portrait or Landscape. Portrait or Landscape beats the chip. Two rules of that same specificity: the earlier one wins. An external display is a window Android has placed on a display other than the built-in one. A mirror that leaves the window on the phone does not count.</li>
+</ul>
+<h2 id="full-screen">Full screen</h2>
+<p>Full screen starts off. On hides the status bar and the navigation bar. A swipe shows them again.</p>
+<h2 id="message-preview-in-list">Message preview in list</h2>
+<p>Message preview in list is Automatic (by screen size), Follow row density, None, Small, or Large.</p>
+<h2 id="change-layout">Change layout</h2>
+<p>Change layout saves and applies the layout to this window.</p>
+<h2 id="panels">Panels</h2>
+<p>Panels opens the index, selection, folder, reader, and compose toolbars.</p>
+</body>
+</html>
